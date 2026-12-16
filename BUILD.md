@@ -3,8 +3,8 @@
 ## Requirements
 
 - JDK 17
-- Android SDK platform 35 and build tools 35.0.0
-- Gradle 8.13 (Android Gradle Plugin 8.11.1, Kotlin 2.2.21)
+- Android SDK platform 37 and build tools 36.0.0
+- Gradle 9.4.1 (Android Gradle Plugin 9.2.1, Kotlin 2.2.21)
 
 In Android Studio, open this directory and allow Gradle sync. For command-line builds, configure `ANDROID_HOME` and create `local.properties` with `sdk.dir=/absolute/path/to/Android/Sdk` (this file is ignored by Git).
 
