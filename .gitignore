@@ -1,0 +1,16 @@
+.gradle/
+build/
+**/build/
+.idea/
+local.properties
+.env
+.env.*
+!.env.example
+node_modules/
+backend/dist/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.secrets/
