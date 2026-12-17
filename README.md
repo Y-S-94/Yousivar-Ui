@@ -8,7 +8,7 @@ This initial foundation includes a native Kotlin/Jetpack Compose app, branded da
 
 ## Build
 
-Requires JDK 17, Android SDK platform 37, Android build tools 36.0.0, and Gradle 9.4.1 (AGP 9.2.1). See [BUILD.md](BUILD.md) and [TERMUX_BUILD.md](TERMUX_BUILD.md). GitHub Actions builds and uploads the debug APK on pushes to `main`, tag pushes, pull requests, and manual dispatch.
+Requires JDK 17, Android SDK platform 37.1, Android build tools 36.0.0, and Gradle 9.4.1 (AGP 9.2.1). See [BUILD.md](BUILD.md) and [TERMUX_BUILD.md](TERMUX_BUILD.md). GitHub Actions builds and uploads the debug APK on pushes to `main`, tag pushes, pull requests, and manual dispatch.
 
 ## Architecture
 

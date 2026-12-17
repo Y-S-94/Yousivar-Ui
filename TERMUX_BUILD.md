@@ -4,7 +4,7 @@ This workspace reports ARM64 (`aarch64`) but initially has no Java runtime, Grad
 
 ## Supported build route
 
-Push the repository to GitHub, open **Actions → Android build**, and run the workflow (or let a push trigger it). Download the `yousivar-omega-debug` artifact. The job installs Temurin JDK 17, Gradle 9.4.1, Android platform 37 and build-tools 36.0.0, then checks the APK exists.
+Push the repository to GitHub, open **Actions → Android build**, and run the workflow (or let a push trigger it). Download the `yousivar-omega-debug` artifact. The job installs Temurin JDK 17, Gradle 9.4.1, Android platform 37.1 and build-tools 36.0.0, then checks the APK exists.
 
 ## Local build if a compatible SDK is available
 

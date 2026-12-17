@@ -20,7 +20,8 @@ Updated: 2026-12-17
 
 ## Not implemented / required next
 
-- The project now targets compileSdk 37 with AGP 9.2.1, Gradle 9.4.1, Kotlin Compose plugin 2.2.21, and SDK Build Tools 36.0.0. AGP 9 built-in Kotlin is enabled; the legacy `kotlin-android` plugin and `kotlinOptions` DSL were removed.
+- The project targets compileSdk 37 minor 1 with AGP 9.2.1, Gradle 9.4.1, Kotlin Compose plugin 2.2.21, and SDK Build Tools 36.0.0. Compose 1.13.1 AAR metadata requires API 37.1; CI installs `platforms;android-37.1`. AGP 9 built-in Kotlin is enabled; the legacy `kotlin-android` plugin and `kotlinOptions` DSL were removed.
+- GitHub Actions run #5 installed SDK packages and completed the former SDK alias step, then failed in `Run unit tests`. GitHub's log-download API returned 403 (`Must have admin rights`); public check annotations only show generic exit code 1. The fatal SDK requirement was verified directly from Compose 1.13.1 AAR metadata (`minCompileSdk=37`, `minCompileMinorSdk=1`, `minAndroidGradlePluginVersion=9.1.0`).
 - `sh gradlew --no-daemon assembleDebug` was attempted after the upgrade but could not start because this environment has no Java executable. The attempted Termux OpenJDK install stalled before Java became available. No APK was produced or verified.
 - No local persistence, Room database or migrations, encrypted preferences, login/registration, user profile, session handling, AI client integration, streaming, cancellation, agent, memory, executable tools, attachment processing, ratings, backend database, authentication, OpenAPI, or production deployment configuration.
 - Arabic copy is incomplete and user-facing strings remain hardcoded in the initial screen source. Theme toggle state is present but the screen palette currently remains dark; persistence is not implemented.

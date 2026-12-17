@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.yousivar.omega"
     compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig {
         applicationId = "com.yousivar.omega"
         minSdk = 26
