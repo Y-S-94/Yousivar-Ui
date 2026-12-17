@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="description" content="Meet YOUSIVAR–Ω: an Android-first foundation for conversational AI and a curated tools store, designed for a more considered way to work.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="YOUSIVAR–Ω — The intelligent AI ecosystem">
+  <meta property="og:description" content="A considered space for ideas, conversation, and intelligent tools. Explore the YOUSIVAR–Ω foundation.">
+  <meta property="og:image" content="brand-reference.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="YOUSIVAR–Ω — The intelligent AI ecosystem">
+  <meta name="twitter:description" content="A considered space for ideas, conversation, and intelligent tools. Explore the YOUSIVAR–Ω foundation.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090a0d'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='serif' font-size='42' fill='%23e4e4e7'%3E%CE%A9%3C/text%3E%3C/svg%3E">
+  <title>YOUSIVAR–Ω — The intelligent AI ecosystem</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #090a0d;
+      --ink-soft: #0e1015;
+      --panel: rgba(18, 20, 26, .72);
+      --panel-solid: #111319;
+      --line: rgba(225, 228, 238, .12);
+      --line-bright: rgba(225, 228, 238, .22);
+      --silver: #e4e4e7;
+      --silver-soft: #b7bac4;
+      --muted: #898d9a;
+      --violet: #a48cff;
+      --blue: #81b9ff;
+      --serif: "Iowan Old Style", "Baskerville", "Times New Roman", serif;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --page: min(1160px, calc(100% - 64px));
+      --ease: cubic-bezier(.2, .75, .25, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 90px; }
+    body {
+      margin: 0;
+      background: var(--ink);
+      color: var(--silver);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.65;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 82% 18%, rgba(65, 72, 126, .11), transparent 34%),
+        radial-gradient(ellipse at 8% 68%, rgba(91, 61, 136, .08), transparent 32%),
+        linear-gradient(180deg, #090a0d, #0b0c11 52%, #090a0d);
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    button, a, summary { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 4px;
+    }
+    ::selection { color: #08090d; background: #c9c4f4; }
+    .wrap { width: var(--page); margin-inline: auto; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: #b0b3bf;
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .2em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      width: 23px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--violet), var(--blue));
+      content: "";
+    }
+    .section { position: relative; padding: 126px 0; }
+    .section-head { max-width: 700px; margin-bottom: 48px; }
+    .section-head h2 {
+      margin: 20px 0 15px;
+      color: #eeedf0;
+      font-family: var(--serif);
+      font-size: clamp(38px, 5.2vw, 66px);
+      font-weight: 400;
+      letter-spacing: -.045em;
+      line-height: 1.05;
+    }
+    .section-head p { max-width: 590px; margin: 0; color: var(--muted); font-size: 15px; }
+    .gradient-text {
+      color: #e7e5ef;
+      background: linear-gradient(110deg, #f0eff3 12%, #aaa6bb 55%, #c1d9ff 100%);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .icon {
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.5;
+    }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid rgba(164, 140, 255, .22);
+      border-radius: 999px;
+      padding: 5px 9px;
+      color: #c5b8f5;
+      background: rgba(112, 84, 192, .09);
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: .12em;
+      line-height: 1.2;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .status.live { border-color: rgba(151, 190, 173, .25); color: #b9d1c1; background: rgba(93, 150, 117, .08); }
+    .status-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    /* Navigation */
+    .nav-shell {
+      position: fixed;
+      z-index: 20;
+      inset: 0 0 auto;
+      height: 78px;
+      border-bottom: 1px solid transparent;
+      transition: height .35s var(--ease), background .35s var(--ease), border-color .35s var(--ease), backdrop-filter .35s var(--ease);
+    }
+    .nav-shell.scrolled {
+      height: 68px;
+      border-color: var(--line);
+      background: rgba(9, 10, 13, .78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .nav {
+      width: var(--page);
+      height: 100%;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex: 0 0 auto;
+      color: #e9e9eb;
+      font-size: 12px;
+      font-weight: 670;
+      letter-spacing: .115em;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(224, 225, 232, .34);
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(255,255,255,.09), rgba(255,255,255,.015));
+      color: #f0eff3;
+      font-family: var(--serif);
+      font-size: 19px;
+      line-height: 1;
+    }
+    .nav-links { display: flex; align-items: center; gap: clamp(15px, 2.2vw, 28px); }
+    .nav-links a {
+      position: relative;
+      padding: 9px 0;
+      color: #a1a3ae;
+      font-size: 11px;
+      transition: color .2s ease;
+    }
+    .nav-links a::after {
+      position: absolute;
+      right: 0;
+      bottom: 3px;
+      left: 0;
+      height: 1px;
+      background: linear-gradient(90deg, var(--violet), var(--blue));
+      content: "";
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .25s var(--ease);
+    }
+    .nav-links a:hover, .nav-links a.active { color: #f0eff3; }
+    .nav-links a.active::after { transform: scaleX(1); }
+    .nav-cta { padding: 10px 15px; font-size: 11px; }
+    .menu-toggle {
+      display: none;
+      width: 42px;
+      height: 42px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.035);
+      color: var(--silver);
+      cursor: pointer;
+    }
+    .mobile-panel { display: none; }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      min-height: min(900px, 100svh);
+      min-height: max(760px, 100svh);
+      display: flex;
+      align-items: center;
+      overflow: clip;
+      isolation: isolate;
+      padding: 130px 0 90px;
+    }
+    .hero::before, .hero::after {
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      content: "";
+    }
+    .hero::before {
+      width: min(74vw, 900px);
+      aspect-ratio: 1;
+      top: 42%;
+      left: 50%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(85, 76, 134, .20) 0%, rgba(56, 71, 116, .11) 25%, rgba(18, 20, 29, .035) 52%, transparent 68%);
+      filter: blur(6px);
+      transform: translate(-50%, -50%);
+      animation: breathe 9s ease-in-out infinite alternate;
+    }
+    .hero::after {
+      inset: 0;
+      background: linear-gradient(90deg, var(--ink), transparent 28%, transparent 72%, var(--ink)), linear-gradient(0deg, var(--ink), transparent 24%, transparent 84%, var(--ink));
+      opacity: .7;
+    }
+    .hero-grid {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      opacity: .2;
+      background-image: linear-gradient(rgba(196, 198, 218, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(196, 198, 218, .045) 1px, transparent 1px);
+      background-size: 76px 76px;
+      mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+      transform: translate3d(var(--parallax-x, 0px), var(--parallax-y, 0px), 0);
+      transition: transform .2s ease-out;
+    }
+    #particles {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: .66;
+      pointer-events: none;
+    }
+    .hero-inner { position: relative; z-index: 1; width: var(--page); margin: 0 auto; text-align: center; }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 34px;
+      border: 1px solid rgba(218, 218, 232, .14);
+      border-radius: 999px;
+      padding: 8px 14px;
+      color: #c2c3cc;
+      background: rgba(16, 17, 23, .42);
+      font-size: 10px;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      animation: rise-in .7s .2s var(--ease) forwards;
+    }
+    .hero-kicker .spark { color: #b9a5ff; font-size: 13px; }
+    .hero h1 {
+      margin: 0 auto;
+      color: #f0eff3;
+      font-family: var(--serif);
+      font-size: clamp(48px, 8.5vw, 112px);
+      font-weight: 400;
+      letter-spacing: -.065em;
+      line-height: .98;
+      white-space: nowrap;
+    }
+    .hero h1 .omega { color: #c9c6d4; font-style: italic; }
+    .hero-title-word { display: inline-block; }
+    .hero-title-word span {
+      display: inline-block;
+      background: linear-gradient(110deg, #f0eff3 12%, #aaa6bb 55%, #c1d9ff 100%);
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      opacity: 0;
+      transform: translateY(30px);
+      animation: letter-in .64s var(--ease) forwards;
+      animation-delay: calc(.54s + var(--i) * 55ms);
+    }
+    .hero-subtitle {
+      max-width: 620px;
+      margin: 24px auto 0;
+      color: #a7a9b4;
+      font-size: clamp(15px, 1.6vw, 18px);
+      font-weight: 350;
+      line-height: 1.75;
+      opacity: 0;
+      animation: rise-in .9s 1.45s var(--ease) forwards;
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 34px;
+      opacity: 0;
+      animation: rise-in .9s 1.7s var(--ease) forwards;
+    }
+    .button {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      border: 1px solid var(--line-bright);
+      border-radius: 12px;
+      padding: 0 19px;
+      overflow: hidden;
+      color: #eae9ee;
+      background: rgba(255,255,255,.045);
+      font-size: 12px;
+      font-weight: 600;
+      transition: transform .25s var(--ease), border-color .25s ease, background .25s ease, box-shadow .25s ease;
+      cursor: pointer;
+      isolation: isolate;
+    }
+    .button::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.13) 50%, transparent 80%);
+      content: "";
+      transform: translateX(-120%);
+      transition: transform .7s var(--ease);
+    }
+    .button:hover { border-color: rgba(215, 205, 255, .55); background: rgba(255,255,255,.075); box-shadow: 0 10px 32px rgba(89, 77, 146, .13); transform: translateY(-2px); }
+    .button:hover::before { transform: translateX(120%); }
+    .button.primary {
+      border-color: transparent;
+      color: #0b0b10;
+      background: linear-gradient(115deg, #dedce8, #c3c4d2 60%, #d2e1f4);
+    }
+    .button.primary:hover { border-color: rgba(255,255,255,.55); background: linear-gradient(115deg, #f0eef6, #d0d1dc 60%, #deebfc); box-shadow: 0 12px 36px rgba(155, 151, 193, .22); }
+    .hero-metrics {
+      display: flex;
+      justify-content: center;
+      gap: clamp(24px, 5vw, 68px);
+      margin-top: 66px;
+      opacity: 0;
+      animation: rise-in .9s 1.9s var(--ease) forwards;
+    }
+    .metric { display: flex; align-items: center; gap: 10px; color: #858794; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .metric .icon { width: 16px; height: 16px; color: #b5a8e8; }
+    .scroll-cue {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #7d808b;
+      font-size: 9px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      transform: translateX(-50%);
+    }
+    .scroll-cue span:last-child { width: 34px; height: 1px; background: #5e6070; animation: cue 1.8s ease-in-out infinite; }
+
+    /* About */
+    .about-grid { display: grid; grid-template-columns: 1fr .87fr; align-items: center; gap: clamp(45px, 9vw, 120px); }
+    .about-copy h2 { max-width: 600px; margin: 20px 0; font-family: var(--serif); font-size: clamp(40px, 5vw, 64px); font-weight: 400; letter-spacing: -.05em; line-height: 1.08; }
+    .about-copy p { max-width: 565px; margin: 0 0 18px; color: var(--muted); }
+    .text-link { display: inline-flex; align-items: center; gap: 10px; margin-top: 9px; color: #d7d4e4; font-size: 12px; font-weight: 600; }
+    .text-link .icon { width: 16px; height: 16px; transition: transform .2s ease; }
+    .text-link:hover .icon { transform: translateX(4px); }
+    .identity-card {
+      position: relative;
+      padding: 13px;
+      border: 1px solid rgba(221, 223, 234, .14);
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.012) 52%);
+      box-shadow: 0 30px 80px rgba(0,0,0,.25);
+      transform: perspective(900px) rotateY(-5deg) rotateX(2deg);
+      transition: transform .45s var(--ease), border-color .35s ease;
+    }
+    .identity-card:hover { border-color: rgba(194, 180, 246, .32); transform: perspective(900px) rotateY(0) rotateX(0) translateY(-4px); }
+    .identity-card img { display: block; width: 100%; aspect-ratio: 1 / .92; border-radius: 13px; object-fit: cover; background: #070707; }
+    .identity-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 7px 4px; }
+    .identity-caption strong { color: #dedde4; font-size: 11px; font-weight: 560; }
+    .identity-caption span { color: #858894; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
+    .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 88px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--line); }
+    .principle { min-height: 154px; padding: 25px; background: rgba(12, 13, 18, .94); }
+    .principle .num { color: #777987; font-family: var(--serif); font-size: 13px; }
+    .principle h3 { margin: 15px 0 6px; color: #e4e3e8; font-size: 14px; font-weight: 560; }
+    .principle p { margin: 0; color: #858894; font-size: 12px; }
+
+    /* Shared cards */
+    .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .glass-card {
+      position: relative;
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: linear-gradient(145deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.025);
+      overflow: hidden;
+      isolation: isolate;
+      transition: border-color .3s ease, transform .35s var(--ease), background .3s ease, box-shadow .3s ease;
+    }
+    .glass-card::before {
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(208, 199, 255, .65), transparent);
+      content: "";
+      transition: left .65s var(--ease);
+    }
+    .glass-card::after {
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(220px circle at var(--cursor-x, 50%) var(--cursor-y, 50%), rgba(150, 129, 219, .1), transparent 72%);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease;
+    }
+    .glass-card > * { position: relative; z-index: 1; }
+    .glass-card:hover::after { opacity: 1; }
+    .glass-card:hover { border-color: rgba(195, 183, 244, .3); background: linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025)); box-shadow: 0 22px 55px rgba(0,0,0,.18); transform: translateY(-5px); }
+    .glass-card:hover::before { left: 140%; }
+    .ecosystem-card { min-height: 250px; padding: 25px; }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(207, 204, 229, .15);
+      border-radius: 13px;
+      color: #c7b9f4;
+      background: linear-gradient(145deg, rgba(168, 146, 231, .12), rgba(104, 151, 207, .045));
+    }
+    .card-icon .icon { width: 19px; height: 19px; }
+    .ecosystem-card h3, .feature-card h3 { margin: 26px 0 8px; color: #e6e5ea; font-size: 16px; font-weight: 560; letter-spacing: -.02em; }
+    .ecosystem-card p, .feature-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .ecosystem-card .card-foot { margin-top: 20px; color: #7d808b; font-size: 10px; }
+    .section-band { border-block: 1px solid rgba(226, 228, 237, .06); background: linear-gradient(180deg, rgba(255,255,255,.012), transparent 28%, transparent 76%, rgba(255,255,255,.012)); }
+
+    /* Tools */
+    .tools-head { display: flex; align-items: end; justify-content: space-between; gap: 30px; }
+    .tools-head .section-head { margin-bottom: 42px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 48px; }
+    .filter {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 13px;
+      color: #9799a4;
+      background: transparent;
+      font-size: 10px;
+      transition: color .2s ease, border-color .2s ease, background .2s ease;
+      cursor: pointer;
+    }
+    .filter:hover, .filter[aria-pressed="true"] { border-color: rgba(192, 179, 246, .36); color: #e1dbee; background: rgba(157, 135, 223, .09); }
+    .tool-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .tool-card { min-height: 215px; padding: 19px; }
+    .tool-card[hidden] { display: none; }
+    .tool-card .card-icon { width: 38px; height: 38px; border-radius: 12px; }
+    .tool-card h3 { margin: 22px 0 5px; color: #e6e5ea; font-size: 14px; font-weight: 560; }
+    .tool-card p { min-height: 40px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .tool-card .tool-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+    .tool-category { color: #7f8290; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
+    .tool-note { display: flex; gap: 10px; align-items: center; margin-top: 22px; color: #858894; font-size: 11px; }
+    .tool-note .icon { width: 16px; height: 16px; color: #ada1d6; }
+
+    /* Technology */
+    .tech-layout { display: grid; grid-template-columns: .78fr 1.22fr; gap: clamp(45px, 9vw, 120px); align-items: start; }
+    .tech-layout .section-head { position: sticky; top: 125px; margin: 0; }
+    .tech-list { border-top: 1px solid var(--line); }
+    .tech-row {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      align-items: center;
+      gap: 20px;
+      padding: 21px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .tech-row .index { color: #777987; font-family: var(--serif); font-size: 14px; }
+    .tech-row h3 { margin: 0 0 3px; color: #e1e0e6; font-size: 14px; font-weight: 540; }
+    .tech-row p { margin: 0; color: #858894; font-size: 11px; }
+    .tech-row .status { font-size: 8px; }
+    .architecture-note { margin-top: 24px; border-left: 1px solid rgba(170, 152, 227, .48); padding: 5px 0 5px 17px; color: #9496a1; font-size: 11px; }
+    .architecture-note strong { color: #d7d4df; font-weight: 550; }
+
+    /* Features */
+    .feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .feature-card { min-height: 222px; padding: 25px; }
+    .feature-card h3 { margin-top: 20px; }
+    .feature-card .status { margin-top: 22px; }
+    .feature-card .feature-icon { color: #c3b4ef; font-family: var(--serif); font-size: 24px; }
+    .feature-disclaimer { margin-top: 22px; color: #858894; font-size: 11px; }
+
+    /* Developer */
+    .developer-panel {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 40px;
+      border: 1px solid var(--line);
+      border-radius: 23px;
+      padding: clamp(28px, 5vw, 55px);
+      overflow: hidden;
+      background: radial-gradient(ellipse at 100% 0%, rgba(101, 90, 151, .14), transparent 45%), linear-gradient(135deg, rgba(255,255,255,.045), rgba(255,255,255,.012));
+    }
+    .developer-panel::after { position: absolute; top: -90px; right: 20%; width: 210px; height: 210px; border: 1px solid rgba(205, 194, 250, .1); border-radius: 50%; box-shadow: 0 0 0 25px rgba(205,194,250,.018), 0 0 0 55px rgba(205,194,250,.012); content: ""; pointer-events: none; }
+    .developer-copy { position: relative; z-index: 1; max-width: 670px; }
+    .developer-copy h2 { margin: 17px 0 13px; color: #eeedf0; font-family: var(--serif); font-size: clamp(36px, 4.5vw, 54px); font-weight: 400; letter-spacing: -.045em; line-height: 1.1; }
+    .developer-copy p { max-width: 580px; margin: 0; color: var(--muted); font-size: 13px; }
+    .developer-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 22px; }
+    .developer-meta span { color: #9c9eaa; font-size: 10px; }
+    .developer-actions { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
+    .developer-actions .button { white-space: nowrap; }
+
+    /* Footer */
+    .footer { padding: 70px 0 25px; border-top: 1px solid var(--line); background: rgba(4, 5, 8, .36); }
+    .footer-main { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 45px; padding-bottom: 55px; }
+    .footer-brand p { max-width: 280px; margin: 16px 0 0; color: #858894; font-size: 11px; }
+    .footer-col h2 { margin: 2px 0 17px; color: #e1e0e6; font-size: 10px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; }
+    .footer-col a { display: block; width: fit-content; margin: 10px 0; color: #898c97; font-size: 11px; transition: color .2s ease; }
+    .footer-col a:hover { color: #e8e6ee; }
+    .footer-bottom { display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--line); padding-top: 20px; color: #777a85; font-size: 10px; }
+    .footer-bottom a { color: #a7a5b3; }
+    .back-top {
+      position: fixed;
+      z-index: 15;
+      right: 24px;
+      bottom: 24px;
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(226, 228, 238, .19);
+      border-radius: 13px;
+      color: #e5e3eb;
+      background: rgba(17, 18, 24, .8);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity .25s ease, transform .25s ease, border-color .2s ease;
+      cursor: pointer;
+    }
+    .back-top.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .back-top:hover { border-color: rgba(192, 179, 246, .5); }
+
+    /* Entrance motion, with JS adding .in-view */
+    .reveal { opacity: 1; transform: none; transition: opacity .75s var(--ease), transform .75s var(--ease); }
+    .js .reveal { opacity: 0; transform: translateY(22px); }
+    .js .reveal.in-view { opacity: 1; transform: translateY(0); }
+    .reveal-delay-1 { transition-delay: .08s; }
+    .reveal-delay-2 { transition-delay: .16s; }
+    .reveal-delay-3 { transition-delay: .24s; }
+    .hero .reveal { opacity: 1; transform: none; }
+    @keyframes letter-in { to { opacity: 1; transform: translateY(0); } }
+    @keyframes rise-in { to { opacity: 1; transform: translateY(0); } }
+    @keyframes breathe { from { opacity: .72; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } }
+    @keyframes cue { 0%, 100% { transform: scaleX(.55); opacity: .45; } 50% { transform: scaleX(1); opacity: 1; } }
+
+    @media (max-width: 980px) {
+      :root { --page: min(100% - 48px, 760px); }
+      .nav-links { gap: 14px; }
+      .nav-links a { font-size: 10px; }
+      .nav-cta { display: none; }
+      .hero h1 { font-size: clamp(48px, 10vw, 82px); }
+      .about-grid { grid-template-columns: 1fr .8fr; gap: 42px; }
+      .card-grid { grid-template-columns: repeat(2, 1fr); }
+      .tool-grid { grid-template-columns: repeat(3, 1fr); }
+      .tech-layout { grid-template-columns: .85fr 1.15fr; gap: 48px; }
+      .footer-main { gap: 28px; }
+    }
+    @media (max-width: 720px) {
+      :root { --page: calc(100% - 40px); }
+      .nav-shell { height: 68px; }
+      .nav-shell.scrolled { height: 62px; }
+      .nav-links, .nav-cta { display: none; }
+      .menu-toggle { display: inline-flex; }
+      .mobile-panel {
+        position: absolute;
+        top: calc(100% + 1px);
+        right: 0;
+        left: 0;
+        display: block;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(9, 10, 13, .96);
+        backdrop-filter: blur(18px);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px);
+        transition: opacity .2s ease, visibility .2s ease, transform .2s ease;
+      }
+      .mobile-panel.open { padding-block: 10px 16px; opacity: 1; visibility: visible; transform: translateY(0); }
+      .mobile-panel a { display: block; padding: 11px 0; color: #b5b6c0; font-size: 13px; }
+      .mobile-panel a.active { color: #f1eff6; }
+      .hero { min-height: 760px; min-height: max(760px, 100svh); padding: 115px 0 100px; }
+      .hero h1 { max-width: 100%; font-size: clamp(42px, 11vw, 70px); letter-spacing: -.07em; white-space: normal; }
+      .hero-kicker { margin-bottom: 28px; font-size: 8px; letter-spacing: .13em; }
+      .hero-subtitle { max-width: 490px; margin-top: 20px; font-size: 14px; }
+      .hero-metrics { flex-wrap: wrap; gap: 12px 24px; margin-top: 46px; }
+      .metric { font-size: 8px; }
+      .scroll-cue { bottom: 24px; }
+      .section { padding: 88px 0; }
+      .section-head { margin-bottom: 34px; }
+      .about-grid { grid-template-columns: 1fr; gap: 38px; }
+      .about-copy h2 { max-width: 550px; }
+      .identity-card { width: min(100%, 430px); margin-inline: auto; transform: none; }
+      .principles { grid-template-columns: 1fr; margin-top: 52px; }
+      .principle { min-height: auto; padding: 21px; }
+      .principle h3 { margin-top: 8px; }
+      .card-grid { grid-template-columns: 1fr; }
+      .ecosystem-card { min-height: 220px; }
+      .tools-head { display: block; }
+      .tools-head .section-head { margin-bottom: 24px; }
+      .filters { margin-bottom: 28px; }
+      .tool-grid { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .tool-card { min-height: 210px; padding: 15px; }
+      .tech-layout { grid-template-columns: 1fr; gap: 35px; }
+      .tech-layout .section-head { position: static; }
+      .tech-row { grid-template-columns: 27px 1fr; gap: 13px; padding: 17px 0; }
+      .tech-row .status { grid-column: 2; justify-self: start; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature-card { min-height: 205px; }
+      .developer-panel { grid-template-columns: 1fr; gap: 28px; }
+      .developer-actions { align-items: flex-start; }
+      .developer-actions .button { min-width: 190px; }
+      .footer-main { grid-template-columns: repeat(2, 1fr); gap: 34px 25px; }
+      .footer-brand { grid-column: 1 / -1; }
+      .footer-bottom { flex-direction: column; gap: 8px; }
+      .back-top { right: 16px; bottom: 16px; }
+    }
+    @media (max-width: 390px) {
+      :root { --page: calc(100% - 32px); }
+      .brand { font-size: 10px; }
+      .hero h1 { font-size: 39px; }
+      .hero-actions { flex-direction: column; align-items: stretch; width: min(100%, 280px); margin-inline: auto; }
+      .hero-metrics { max-width: 280px; margin-inline: auto; }
+      .metric { width: calc(50% - 12px); }
+      .tool-grid { grid-template-columns: 1fr; }
+      .tool-card { min-height: auto; }
+      .tool-card p { min-height: auto; }
+      .footer-main { gap: 30px 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-delay: 0s !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav-shell" id="top">
+    <nav class="nav" aria-label="Main navigation">
+      <a class="brand" href="#home" aria-label="YOUSIVAR–Ω home">
+        <span class="brand-mark" aria-hidden="true">Ω</span>
+        <span>YOUSIVAR–Ω</span>
+      </a>
+      <div class="nav-links" id="desktop-nav">
+        <a href="#home">Home</a>
+        <a href="#about">About</a>
+        <a href="#ecosystem">Ecosystem</a>
+        <a href="#tools">Tools</a>
+        <a href="#technology">Technology</a>
+        <a href="#developer">Developer</a>
+        <a href="#contact">Contact</a>
+      </div>
+      <a class="button nav-cta" href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">
+        Explore the project
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></svg>
+      </a>
+      <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav">
+        <svg class="icon menu-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </nav>
+    <nav class="mobile-panel" id="mobile-nav" aria-label="Mobile navigation" inert>
+      <a href="#home">Home</a>
+      <a href="#about">About</a>
+      <a href="#ecosystem">Ecosystem</a>
+      <a href="#tools">Tools</a>
+      <a href="#technology">Technology</a>
+      <a href="#developer">Developer</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home" aria-labelledby="hero-title">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <canvas id="particles" aria-hidden="true"></canvas>
+      <div class="hero-inner">
+        <div class="hero-kicker"><span class="spark" aria-hidden="true">✦</span> An intelligent ecosystem, in the making</div>
+        <h1 id="hero-title" aria-label="𝐘𝐎𝐔𝐒𝐈𝐕𝐀𝐑–Ω"><span class="hero-title-word gradient-text" aria-hidden="true">𝐘𝐎𝐔𝐒𝐈𝐕𝐀𝐑–Ω</span></h1>
+        <p class="hero-subtitle">A more considered space for conversation, ideas, and intelligent tools. Thoughtfully designed to grow with the way you think.</p>
+        <div class="hero-actions">
+          <a class="button primary magnetic" href="#ecosystem">
+            Discover the ecosystem
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </a>
+          <a class="button magnetic" href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.7c3-.3 6.2-1.5 6.2-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.2-.4-3.8 1.4a13.2 13.2 0 0 0-6.9 0C5.5 1.1 4.3 1.5 4.3 1.5a4.8 4.8 0 0 0-.1 3.6 5.2 5.2 0 0 0-1.4 3.6c0 5.2 3.2 6.4 6.2 6.7a3.4 3.4 0 0 0-.9 2.7V22"/></svg>
+            View the project
+          </a>
+        </div>
+        <div class="hero-metrics" aria-label="Project highlights">
+          <div class="metric"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/></svg> Android-first foundation</div>
+          <div class="metric"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg> Curated tools catalog</div>
+          <div class="metric"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2M19 3v5h-5"/></svg> Built to evolve</div>
+        </div>
+      </div>
+      <a class="scroll-cue" href="#about" aria-label="Scroll to About YOUSIVAR"><span>Scroll to explore</span><span aria-hidden="true"></span></a>
+    </section>
+
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="wrap">
+        <div class="about-grid">
+          <div class="about-copy reveal">
+            <span class="eyebrow">The point of view</span>
+            <h2 id="about-title">Intelligence deserves <span class="gradient-text">a little more intention.</span></h2>
+            <p>YOUSIVAR–Ω is an Android-first foundation for conversational AI and a curated tools store. It brings a calm, focused interface to the promise of useful AI—without pretending the promise is already the product.</p>
+            <p>The mission is to make the space between a thought and a finished idea feel more connected: one place to ask, explore, create, and discover tools as the ecosystem grows.</p>
+            <a class="text-link" href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">
+              Read the project README
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </a>
+          </div>
+          <figure class="identity-card reveal reveal-delay-2">
+            <img src="brand-reference.png" alt="Monochrome Yousivar brand reference: a framed silhouette and silver wordmark" width="775" height="800" loading="lazy" decoding="async">
+            <figcaption class="identity-caption"><strong>A quiet mark for a bigger idea</strong><span>Identity reference</span></figcaption>
+          </figure>
+        </div>
+        <div class="principles reveal">
+          <article class="principle"><span class="num">01 / Clarity</span><h3>Useful before impressive</h3><p>Make the next step obvious; keep the interface out of the way.</p></article>
+          <article class="principle"><span class="num">02 / Honesty</span><h3>Progress, with context</h3><p>Show what is ready, what is a preview, and what is still ahead.</p></article>
+          <article class="principle"><span class="num">03 / Care</span><h3>Private by design</h3><p>Keep provider credentials on the server, never in the Android app.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-band" id="ecosystem" aria-labelledby="ecosystem-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">One connected foundation</span>
+          <h2 id="ecosystem-title">A growing system, <span class="gradient-text">not another chatbot.</span></h2>
+          <p>Explore the direction of the ecosystem. Early foundations are in place; the wider AI capabilities below are previews, not live services.</p>
+        </div>
+        <div class="card-grid">
+          <article class="glass-card ecosystem-card reveal">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 4a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.4Z"/></svg></span><span class="status live"><i class="status-dot"></i> Foundation</span></div>
+            <h3>Intelligent AI chat</h3><p>A focused conversation interface is part of the Android app. Responses need a configured provider and a connected client before they can work.</p><div class="card-foot">Chat UI present · Provider connection unavailable</div>
+          </article>
+          <article class="glass-card ecosystem-card reveal reveal-delay-1">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 13h.01M15 13h.01M9 17h6"/></svg></span><span class="status">Preview</span></div>
+            <h3>Autonomous agents</h3><p>Bounded, permission-aware agents are a planned direction. No autonomous agent is shipped in the current foundation.</p><div class="card-foot">Planned · Not available</div>
+          </article>
+          <article class="glass-card ecosystem-card reveal reveal-delay-2">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="status">Preview</span></div>
+            <h3>Multi-model engine</h3><p>The gateway starter accepts an OpenAI-compatible chat-completions request. Model discovery and other provider adapters are future work.</p><div class="card-foot">Gateway starter · Not connected to Android</div>
+          </article>
+          <article class="glass-card ecosystem-card reveal">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/><path d="M8 3.8 6.5 2M16 3.8 17.5 2"/></svg></span><span class="status">Preview</span></div>
+            <h3>Long-term memory</h3><p>Memory contracts and synchronization are part of the planned architecture; persistence is not implemented yet.</p><div class="card-foot">Planned · No memory store</div>
+          </article>
+          <article class="glass-card ecosystem-card reveal reveal-delay-1">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z"/></svg></span><span class="status live"><i class="status-dot"></i> Catalog</span></div>
+            <h3>Intelligent tools</h3><p>Discoverable writing, coding, productivity, document, and research entries appear in the app’s searchable catalog.</p><div class="card-foot">Catalog available · Execution requires provider</div>
+          </article>
+          <article class="glass-card ecosystem-card reveal reveal-delay-2">
+            <div class="card-top"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><span class="status live"><i class="status-dot"></i> Foundation</span></div>
+            <h3>Developer environment</h3><p>A native Android client and an independent gateway starter form the project’s technical starting point.</p><div class="card-foot">Android app + Fastify gateway starter</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tools" aria-labelledby="tools-title">
+      <div class="wrap">
+        <div class="tools-head">
+          <div class="section-head reveal">
+            <span class="eyebrow">The tools store</span>
+            <h2 id="tools-title">Purpose-built for <span class="gradient-text">the work ahead.</span></h2>
+            <p>A searchable catalog is already in the app. Entries are discovery previews; they do not execute AI tasks yet.</p>
+          </div>
+        </div>
+        <div class="filters reveal" role="group" aria-label="Filter tool previews">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">All previews</button>
+          <button class="filter" type="button" data-filter="writing" aria-pressed="false">Writing</button>
+          <button class="filter" type="button" data-filter="programming" aria-pressed="false">Programming</button>
+          <button class="filter" type="button" data-filter="productivity" aria-pressed="false">Productivity</button>
+          <button class="filter" type="button" data-filter="research" aria-pressed="false">Research</button>
+          <button class="filter" type="button" data-filter="documents" aria-pressed="false">Documents</button>
+          <button class="filter" type="button" data-filter="creative" aria-pressed="false">Creative</button>
+        </div>
+        <div class="tool-grid" id="tool-grid" aria-live="polite">
+          <article class="glass-card tool-card reveal" data-category="writing"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></span><h3>AI Writer</h3><p>Draft and refine original text.</p><div class="tool-bottom"><span class="tool-category">Writing</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-1" data-category="writing"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h8"/><path d="m16 17 2 2 4-5"/></svg></span><h3>Text Summarizer</h3><p>Condense long text into key points.</p><div class="tool-bottom"><span class="tool-category">Writing</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-2" data-category="writing"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><h3>Translator</h3><p>Translate text between languages.</p><div class="tool-bottom"><span class="tool-category">Writing</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal" data-category="programming"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4m-3-11-2 14"/></svg></span><h3>Code Generator</h3><p>Generate code from a clear request.</p><div class="tool-bottom"><span class="tool-category">Programming</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-1" data-category="programming"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/><path d="M5 7h14"/></svg></span><h3>Code Explainer</h3><p>Understand code and its behavior.</p><div class="tool-bottom"><span class="tool-category">Programming</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-2" data-category="productivity"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><h3>Email Writer</h3><p>Compose a polished email.</p><div class="tool-bottom"><span class="tool-category">Productivity</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal" data-category="documents"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg></span><h3>Document Analyzer</h3><p>Ask structured questions about text.</p><div class="tool-bottom"><span class="tool-category">Documents</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-1" data-category="research"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 7v4l2 2"/></svg></span><h3>Research Assistant</h3><p>Organize a research brief.</p><div class="tool-bottom"><span class="tool-category">Research</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal" data-category="creative"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4"/></svg></span><h3>Creative studio</h3><p>Creative workflows are part of the future store vision.</p><div class="tool-bottom"><span class="tool-category">Creative</span><span class="status">Preview</span></div></article>
+          <article class="glass-card tool-card reveal reveal-delay-1" data-category="creative"><span class="card-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></span><h3>Image &amp; media tools</h3><p>Media creation and editing are future directions.</p><div class="tool-bottom"><span class="tool-category">Creative</span><span class="status">Preview</span></div></article>
+        </div>
+        <p class="tool-note"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Catalog discovery is available in the Android foundation. Tool execution requires a connected AI provider and is not yet available.</p>
+      </div>
+    </section>
+
+    <section class="section section-band" id="technology" aria-labelledby="technology-title">
+      <div class="wrap tech-layout">
+        <div class="section-head reveal">
+          <span class="eyebrow">Under the surface</span>
+          <h2 id="technology-title">A foundation for <span class="gradient-text">thoughtful scale.</span></h2>
+          <p>Only technologies verified in the repository are listed here. Planned architecture is identified separately from what exists today.</p>
+        </div>
+        <div class="reveal reveal-delay-1">
+          <div class="tech-list">
+            <article class="tech-row"><span class="index">01</span><div><h3>Kotlin</h3><p>Native Android application foundation.</p></div><span class="status live"><i class="status-dot"></i> In use</span></article>
+            <article class="tech-row"><span class="index">02</span><div><h3>Jetpack Compose + Material 3</h3><p>Declarative Android UI and component system.</p></div><span class="status live"><i class="status-dot"></i> In use</span></article>
+            <article class="tech-row"><span class="index">03</span><div><h3>Fastify gateway</h3><p>Independent Node.js service starter for chat completions.</p></div><span class="status live"><i class="status-dot"></i> Starter</span></article>
+            <article class="tech-row"><span class="index">04</span><div><h3>OpenAI-compatible API</h3><p>Gateway request format; Android client is not connected.</p></div><span class="status live"><i class="status-dot"></i> Starter</span></article>
+            <article class="tech-row"><span class="index">05</span><div><h3>Modular architecture</h3><p>Feature, domain, and data boundaries are planned.</p></div><span class="status">Planned</span></article>
+            <article class="tech-row"><span class="index">06</span><div><h3>Secure integrations</h3><p>Provider secrets are held server-side; production auth is not implemented.</p></div><span class="status">Planned</span></article>
+          </div>
+          <p class="architecture-note"><strong>Honest by design.</strong> The gateway is a starter, not a production-connected service. Provider credentials stay server-side; there is no AI client integration in the Android app yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow">Designed to help you move</span>
+          <h2 id="features-title">A quieter kind of <span class="gradient-text">productivity.</span></h2>
+          <p>The current app provides a useful foundation and a clear roadmap—not a finished autonomous AI platform.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="glass-card feature-card reveal"><span class="feature-icon" aria-hidden="true">01</span><h3>A considered conversation space</h3><p>The app includes a chat composer and message interface. It clearly shows when no AI provider is configured and does not fabricate responses.</p><span class="status live"><i class="status-dot"></i> UI foundation</span></article>
+          <article class="glass-card feature-card reveal reveal-delay-1"><span class="feature-icon" aria-hidden="true">02</span><h3>Find the right tool, faster</h3><p>A searchable catalog groups early tool ideas across writing, programming, productivity, documents, and research.</p><span class="status live"><i class="status-dot"></i> Catalog available</span></article>
+          <article class="glass-card feature-card reveal"><span class="feature-icon" aria-hidden="true">03</span><h3>Language that feels at home</h3><p>The foundation includes English and Arabic interface direction switching, with RTL support in the app.</p><span class="status live"><i class="status-dot"></i> Foundation</span></article>
+          <article class="glass-card feature-card reveal reveal-delay-1"><span class="feature-icon" aria-hidden="true">04</span><h3>Room to grow responsibly</h3><p>Future integrations are planned around secure server-side credentials, bounded actions, and explicit consent.</p><span class="status">Roadmap</span></article>
+        </div>
+        <p class="feature-disclaimer">Agents, model discovery, memory synchronization, tool execution, streaming, and Android-to-gateway integration are not implemented in the current foundation.</p>
+      </div>
+    </section>
+
+    <section class="section section-band" id="developer" aria-labelledby="developer-title">
+      <div class="wrap">
+        <div class="developer-panel reveal">
+          <div class="developer-copy">
+            <span class="eyebrow">The maker</span>
+            <h2 id="developer-title">Built in the open, <span class="gradient-text">one foundation at a time.</span></h2>
+            <p>The project README identifies Y-S-94 as the repository owner and documents the product vision, technical foundation, and open roadmap. No additional developer biography or social profiles are listed in the project.</p>
+            <div class="developer-meta"><span>Project maintainer · Y-S-94</span><span>Android-first · Open source</span></div>
+          </div>
+          <div class="developer-actions">
+            <a class="button primary" href="https://github.com/Y-S-94" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.7c3-.3 6.2-1.5 6.2-6.7a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.2-.4-3.8 1.4a13.2 13.2 0 0 0-6.9 0C5.5 1.1 4.3 1.5 4.3 1.5a4.8 4.8 0 0 0-.1 3.6 5.2 5.2 0 0 0-1.4 3.6c0 5.2 3.2 6.4 6.2 6.7a3.4 3.4 0 0 0-.9 2.7V22"/></svg>
+              GitHub profile
+            </a>
+            <a class="button" href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">Visit the repository</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" id="contact">
+    <div class="wrap">
+      <div class="footer-main">
+        <div class="footer-brand">
+          <a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">Ω</span><span>YOUSIVAR–Ω</span></a>
+          <p>A considered space for ideas and intelligent tools. An Android-first foundation, built to evolve thoughtfully.</p>
+        </div>
+        <div class="footer-col"><h2>Explore</h2><a href="#about">About</a><a href="#ecosystem">Ecosystem</a><a href="#tools">Tools</a><a href="#technology">Technology</a></div>
+        <div class="footer-col"><h2>Project</h2><a href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">Repository ↗</a><a href="https://github.com/Y-S-94/Yousivar-Ui#readme" target="_blank" rel="noopener noreferrer">Project README ↗</a><a href="https://github.com/Y-S-94/Yousivar-Ui/issues" target="_blank" rel="noopener noreferrer">Issues &amp; discussion ↗</a></div>
+        <div class="footer-col"><h2>Connect</h2><a href="https://github.com/Y-S-94" target="_blank" rel="noopener noreferrer">GitHub profile ↗</a><a href="https://github.com/Y-S-94/Yousivar-Ui" target="_blank" rel="noopener noreferrer">Contact via project ↗</a></div>
+      </div>
+      <div class="footer-bottom">
+        <span>© <span id="year">2026</span> YOUSIVAR–Ω. All rights reserved.</span>
+        <span>Designed with intention · <a href="#home">Back to the beginning ↑</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <button class="back-top" type="button" aria-label="Back to top">
+    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg>
+  </button>
+
+  <script>
+    (() => {
+      document.documentElement.classList.add("js");
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const navShell = document.querySelector(".nav-shell");
+      const backTop = document.querySelector(".back-top");
+      const menuToggle = document.querySelector(".menu-toggle");
+      const mobilePanel = document.querySelector(".mobile-panel");
+      const mobileLinks = [...mobilePanel.querySelectorAll("a")];
+      let scrollTicking = false;
+
+      const closeMenu = () => {
+        menuToggle.setAttribute("aria-expanded", "false");
+        menuToggle.setAttribute("aria-label", "Open navigation menu");
+        mobilePanel.classList.remove("open");
+        mobilePanel.setAttribute("inert", "");
+      };
+
+      menuToggle.addEventListener("click", () => {
+        const opening = menuToggle.getAttribute("aria-expanded") !== "true";
+        menuToggle.setAttribute("aria-expanded", String(opening));
+        menuToggle.setAttribute("aria-label", opening ? "Close navigation menu" : "Open navigation menu");
+        mobilePanel.classList.toggle("open", opening);
+        if (opening) mobilePanel.removeAttribute("inert");
+        else closeMenu();
+      });
+
+      mobileLinks.forEach(link => link.addEventListener("click", closeMenu));
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && mobilePanel.classList.contains("open")) {
+          closeMenu();
+          menuToggle.focus();
+        }
+      });
+
+      const onScroll = () => {
+        if (scrollTicking) return;
+        scrollTicking = true;
+        requestAnimationFrame(() => {
+          navShell.classList.toggle("scrolled", window.scrollY > 24);
+          backTop.classList.toggle("visible", window.scrollY > 540);
+          scrollTicking = false;
+        });
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+      backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" }));
+
+      const sectionLinks = [...document.querySelectorAll('.nav-links a[href^="#"], .mobile-panel a[href^="#"]')];
+      const sections = [...document.querySelectorAll("main section[id], footer[id]")];
+      const linkBySection = new Map(sectionLinks.map(link => [link.getAttribute("href").slice(1), link]));
+      if ("IntersectionObserver" in window) {
+        const revealObserver = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("in-view");
+              revealObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: .12, rootMargin: "0px 0px -36px 0px" });
+        document.querySelectorAll(".reveal").forEach(element => revealObserver.observe(element));
+
+        const sectionObserver = new IntersectionObserver(entries => {
+          entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            sectionLinks.forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`));
+          });
+        }, { rootMargin: "-30% 0px -58% 0px", threshold: 0 });
+        sections.forEach(section => sectionObserver.observe(section));
+      } else {
+        document.querySelectorAll(".reveal").forEach(element => element.classList.add("in-view"));
+      }
+
+      document.querySelectorAll(".filter").forEach(button => {
+        button.addEventListener("click", () => {
+          const category = button.dataset.filter;
+          document.querySelectorAll(".filter").forEach(filter => filter.setAttribute("aria-pressed", String(filter === button)));
+          document.querySelectorAll(".tool-card").forEach(card => {
+            card.hidden = category !== "all" && card.dataset.category !== category;
+          });
+        });
+      });
+
+      const canvas = document.querySelector("#particles");
+      const context = canvas.getContext("2d");
+      let particles = [];
+      let frameId = 0;
+      let heroVisible = true;
+      let lastFrame = 0;
+      const pointer = { x: -1000, y: -1000 };
+
+      const resizeCanvas = () => {
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+        canvas.width = Math.round(rect.width * ratio);
+        canvas.height = Math.round(rect.height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const count = Math.min(42, Math.max(18, Math.round(rect.width / 28)));
+        particles = Array.from({ length: count }, () => ({
+          x: Math.random() * rect.width,
+          y: Math.random() * rect.height,
+          radius: .5 + Math.random() * 1.1,
+          speed: .06 + Math.random() * .14,
+          phase: Math.random() * Math.PI * 2
+        }));
+      };
+      const drawParticles = time => {
+        frameId = 0;
+        if (reducedMotion.matches || !heroVisible || document.hidden) return;
+        if (time - lastFrame < 32) { frameId = requestAnimationFrame(drawParticles); return; }
+        lastFrame = time;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        context.clearRect(0, 0, width, height);
+        particles.forEach(particle => {
+          particle.y -= particle.speed;
+          if (particle.y < -4) { particle.y = height + 4; particle.x = Math.random() * width; }
+          const dx = particle.x - pointer.x;
+          const dy = particle.y - pointer.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          const glow = distance < 180 ? (1 - distance / 180) * .32 : 0;
+          const alpha = .2 + (Math.sin(time * .0005 + particle.phase) + 1) * .12;
+          context.beginPath();
+          context.fillStyle = `rgba(183, 181, 218, ${alpha + glow})`;
+          context.arc(particle.x, particle.y, particle.radius + glow * 2, 0, Math.PI * 2);
+          context.fill();
+        });
+        frameId = requestAnimationFrame(drawParticles);
+      };
+      const startParticles = () => {
+        if (!reducedMotion.matches && heroVisible && !document.hidden && !frameId) frameId = requestAnimationFrame(drawParticles);
+      };
+      const stopParticles = () => {
+        if (frameId) cancelAnimationFrame(frameId);
+        frameId = 0;
+      };
+      resizeCanvas();
+      if (!reducedMotion.matches) startParticles();
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(([entry]) => {
+          heroVisible = entry.isIntersecting;
+          if (heroVisible) startParticles();
+          else stopParticles();
+        }).observe(document.querySelector(".hero"));
+      }
+      window.addEventListener("resize", resizeCanvas, { passive: true });
+      document.addEventListener("visibilitychange", () => document.hidden ? stopParticles() : startParticles());
+      reducedMotion.addEventListener?.("change", () => reducedMotion.matches ? stopParticles() : startParticles());
+      if (window.matchMedia("(pointer: fine)").matches && !reducedMotion.matches) {
+        const hero = document.querySelector(".hero");
+        let parallaxFrame = 0;
+        let parallaxX = 0;
+        let parallaxY = 0;
+        hero.addEventListener("pointermove", event => {
+          const rect = canvas.getBoundingClientRect();
+          pointer.x = event.clientX - rect.left;
+          pointer.y = event.clientY - rect.top;
+          const heroRect = hero.getBoundingClientRect();
+          parallaxX = (.5 - (event.clientX - heroRect.left) / heroRect.width) * 14;
+          parallaxY = (.5 - (event.clientY - heroRect.top) / heroRect.height) * 14;
+          if (!parallaxFrame) parallaxFrame = requestAnimationFrame(() => {
+            hero.style.setProperty("--parallax-x", `${parallaxX}px`);
+            hero.style.setProperty("--parallax-y", `${parallaxY}px`);
+            parallaxFrame = 0;
+          });
+        }, { passive: true });
+        hero.addEventListener("pointerleave", () => {
+          pointer.x = -1000;
+          pointer.y = -1000;
+          hero.style.setProperty("--parallax-x", "0px");
+          hero.style.setProperty("--parallax-y", "0px");
+        }, { passive: true });
+        document.querySelectorAll(".glass-card").forEach(card => {
+          card.addEventListener("pointermove", event => {
+            const rect = card.getBoundingClientRect();
+            card.style.setProperty("--cursor-x", `${event.clientX - rect.left}px`);
+            card.style.setProperty("--cursor-y", `${event.clientY - rect.top}px`);
+          }, { passive: true });
+        });
+        document.querySelectorAll(".magnetic").forEach(element => {
+          element.addEventListener("pointermove", event => {
+            const rect = element.getBoundingClientRect();
+            const x = (event.clientX - rect.left - rect.width / 2) * .08;
+            const y = (event.clientY - rect.top - rect.height / 2) * .08;
+            element.style.transform = `translate(${x}px, ${y}px)`;
+          });
+          element.addEventListener("pointerleave", () => { element.style.transform = ""; });
+        });
+      }
+
+      const year = document.querySelector("#year");
+      year.textContent = String(new Date().getFullYear());
+
+      const title = document.querySelector(".hero-title-word");
+      const titleText = title.textContent;
+      title.textContent = "";
+      [...titleText].forEach((character, index) => {
+        const letter = document.createElement("span");
+        letter.textContent = character;
+        letter.style.setProperty("--i", index);
+        title.append(letter);
+      });
+    })();
+  </script>
+</body>
+</html>
