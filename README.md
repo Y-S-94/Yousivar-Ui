@@ -71,7 +71,7 @@
 
 **YOUSIVAR–Ω** is an Android-first project exploring a unified, extensible AI ecosystem for conversation, intelligent tools, and focused productivity. The repository combines a native Kotlin/Jetpack Compose client with an independent Fastify API gateway.
 
-The current release is a foundation rather than a complete AI platform. It includes a branded dashboard, chat interface, searchable catalog, bilingual layout controls, theme controls, and a secure backend integration starter. AI responses, streaming, agents, memory, tool execution, authentication, and persistent chat remain subject to the implementation status documented below.
+The current release is a foundation rather than a complete AI platform. It includes a branded dashboard, chat interface, searchable catalog, bilingual layout controls, theme controls, and a backend with account authentication and an OpenAI-compatible gateway. Android AI responses, streaming, agents, memory, tool execution, Android login UI, and persistent chat remain subject to the implementation status documented below.
 
 ## Project Vision
 
@@ -119,7 +119,7 @@ The long-term vision is modular and provider-agnostic:
 | Tools catalog | **Implemented** | Searchable catalog with writing, programming, documents, research, and productivity entries. |
 | Tool execution | **Foundation / Planned** | Catalog entries are discoverable; execution requires a connected provider and is not implemented. |
 | Favorites and usage history | **Planned** | No persistence or history UI is implemented. |
-| Authentication | **Planned** | Backend has no authentication or per-user sessions. |
+| Authentication | **Foundation** | Backend registration, login, logout, PostgreSQL sessions, and user-owned profile access are implemented; Android login UI and account recovery remain future work. |
 | English and Arabic | **Foundation** | RTL/LTR direction switching and resource strings are present; translations remain incomplete. |
 | Dark and light themes | **Foundation** | Dark appearance is implemented; the theme preference is not persisted. |
 | Document intelligence | **Planned** | No PDF, extraction, summarization, or document Q&A implementation exists. |
@@ -297,14 +297,16 @@ The repository also declares lifecycle, Core KTX, Activity Compose, Compose UI, 
 
 | Technology | Repository evidence |
 |---|---|
-| Node.js | Independent Fastify gateway |
+| Node.js | 24 or newer for the Fastify gateway |
 | TypeScript | `backend/tsconfig.json` and ESM TypeScript source |
-| Fastify | 5.2.1 |
-| Zod | Request validation |
-| `@fastify/rate-limit` | 30 requests per 60-second window |
+| Fastify | 5.x (locked in `backend/package-lock.json`) |
+| Zod | 4.6.7 request and response validation |
+| `@fastify/rate-limit` | 30 requests per minute; stricter auth-route limits |
+| PostgreSQL (`pg`) | Account and session storage |
+| `@fastify/cors` | Exact configured browser origins |
 | OpenAI-compatible HTTP API | First chat-completions gateway slice |
 
-A database, Redis, and production authentication are not implemented.
+PostgreSQL persistence is implemented for accounts and sessions. Chat history, Android Room data, Redis-backed multi-instance rate limiting, and account recovery are not implemented.
 
 ## Architecture
 
@@ -352,15 +354,15 @@ Yousivar-Ui/
 | AI gateway | Fastify proxy starter validates requests and returns provider JSON |
 | Agent system | Documentation exists; executable orchestration does not |
 | Marketplace | Searchable in-app catalog; execution does not exist |
-| Authentication | Not implemented |
-| Database | Not implemented |
+| Authentication | Backend registration, login/logout, hashed bearer sessions, and profile ownership checks are implemented; Android integration is planned |
+| Database | Backend account/session tables are implemented; Android Room and chat persistence are not |
 | Security | Server-side credential boundary and threat model documented |
 
 ## Authentication
 
-Authentication is **planned**, not implemented.
+Backend authentication is implemented as a foundation. Accounts use salted scrypt password hashes, and PostgreSQL stores only digests of opaque 32-byte bearer sessions. Sessions expire after 30 days and logout revokes the current session. The existing chat route requires an authenticated session.
 
-The backend currently exposes no login, registration, identity verification, session issuance, user profile, account settings, or authorization middleware. The gateway must not be exposed as a production personal-data service until authenticated sessions and verified authorization are implemented.
+The backend exposes registration, login, logout, session verification, and owner-checked profile access. The Android app does not yet include login UI or a token-storage client. Email verification, account recovery, multi-factor authentication, and abuse monitoring remain deployment/product work.
 
 Planned requirements include:
 
@@ -398,32 +400,41 @@ The current app uses a dark Material 3-compatible palette and a theme toggle sta
 
 ## Database
 
-A database is **not implemented**.
+Backend PostgreSQL storage is implemented for accounts and sessions. Android Room chat persistence, message repositories, and migrations are not implemented.
 
-Room runtime dependencies are declared, but no entities, DAOs, repositories, migrations, or Android database wiring are present. Backend persistence and Redis are also absent.
+Room runtime dependencies are declared, but no entities, DAOs, repositories, migrations, or Android database wiring are present. Backend account/session persistence exists; Redis-backed rate limiting is not configured.
 
 Planned data includes encrypted or scoped chat records, tool execution history, memory records, user sessions, and provider configuration metadata. Secrets must not be stored in a database exposed to the Android client.
 
 ## Backend
 
-The Fastify starter is independently deployable.
+The Fastify gateway is independently deployable and requires PostgreSQL for registration and session management.
 
 ```text
 GET  /health
+GET  /ready
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/logout
+GET  /api/v1/auth/me
+GET  /api/v1/users/:userId
 POST /api/v1/ai/chat
 ```
 
-The chat endpoint:
+The authenticated chat endpoint:
 
-- Validates roles, message count, and content length with Zod.
+- Validates roles, message count, content length, request size, and provider response shape with Zod.
+- Requires a valid bearer session; profile reads are scoped to the authenticated owner.
 - Requires `AI_BASE_URL` and `AI_API_KEY`.
 - Sends a non-streaming chat-completions request.
 - Uses a 60-second provider timeout.
 - Returns structured configuration or provider errors.
-- Redacts authorization headers in Fastify logging.
+- Redacts authorization headers and logs security events without passwords or session tokens.
 - Applies a 30-request-per-minute rate limit.
 
-Authentication, streaming, provider discovery, user data, and persistent state are not implemented.
+Provider response validation accepts documented optional fields such as `system_fingerprint`, `service_tier`, and token detail objects while retaining strict checks for required fields and known optional value types. Session cleanup is available as a periodic one-shot command: `npm run sessions:cleanup` from `backend/`. Rate limits currently live in process memory; the optional Redis integration offered by the Fastify plugin is not configured or tested here, so multi-replica shared limiting is not supported by this repository yet. Public registration should remain closed until email verification, account recovery, real mail delivery, and abuse operations are in place.
+
+Android authentication UI and client integration, streaming, provider discovery, chat history, and persistent state are not implemented. The backend persists accounts and sessions.
 
 See [API_REFERENCE.md](docs/API_REFERENCE.md) for the starter contract.
 
@@ -587,7 +598,13 @@ The workflow [android-build.yml](.github/workflows/android-build.yml) is present
 - Pull requests
 - Manual dispatch
 
-The workflow:
+The workflow has separate Android and Backend security jobs. The Backend job:
+
+- Uses Node.js 24 and a temporary PostgreSQL 16 service.
+- Installs from `backend/package-lock.json` with `npm ci`.
+- Runs `npm audit --audit-level=high`, applies the schema migration, and builds/tests the backend.
+
+The Android job:
 
 - Checks out the repository.
 - Installs Temurin JDK 17.
@@ -618,7 +635,7 @@ Security and privacy requirements:
 - Encrypt or protect persistent personal data.
 - Add abuse monitoring and secret rotation.
 
-The Android app currently requests Internet access only. The Fastify gateway redacts authorization headers and validates request bodies. It has no authentication or persistent user data.
+The Android app currently requests Internet access only. The Fastify gateway validates request bodies, redacts authorization and cookie headers, and persists account/session records in PostgreSQL. It does not persist chat messages.
 
 See [SECURITY.md](docs/SECURITY.md) for the repository threat model and known gaps.
 
@@ -630,14 +647,14 @@ See [SECURITY.md](docs/SECURITY.md) for the repository threat model and known ga
 | [x] Arabic and English foundation | Resource sets and runtime RTL/LTR switching |
 | [x] Dark appearance foundation | Black and silver interface |
 | [x] Tools catalog foundation | Searchable discoverable entries |
-| [x] Fastify API gateway starter | Validation, rate limiting, OpenAI-compatible proxy |
+| [x] Fastify API gateway | PostgreSQL auth/session storage, validation, rate limiting, OpenAI-compatible proxy |
 | [x] CI build workflow | Ubuntu build, test, APK verification, artifact upload |
 | [ ] AI provider engine | Android network client and provider contracts |
 | [ ] Streaming chat | Gateway streaming and Android rendering |
 | [ ] Persistent conversations | Room or backend storage |
 | [ ] Agent orchestration | Planner, executor, memory, and audit records |
 | [ ] Tool execution | Implementation registry and permission manager |
-| [ ] Authentication | Sessions and server-side authorization |
+| [x] Backend authentication foundation | Registration, login/logout, bearer sessions, and owner-checked profile access |
 | [ ] Complete localization | Full strings and persisted language choice |
 | [ ] Light and system themes | Persisted theme policy |
 | [ ] Document processing | PDF, extraction, summarization, and Q&A |

@@ -51,3 +51,17 @@ Updated: 2026-12-17
 - Ran the same command with `assembleDebug`: **BUILD SUCCESSFUL** in 6m 18s. D8 spent several minutes in `mergeExtDexDebug`; a JVM thread dump showed it actively compiling R8/D8 classes, and it later completed.
 - Verified `app/build/outputs/apk/debug/app-debug.apk` exists, is 20 MiB, is recognized as an Android package, and passes `unzip -t`. AAPT2 reports package `com.yousivar.omega`, version `0.1.0`, min SDK 26 and target SDK 35. SHA-256: `0d707b6117c31dbb06a503f06df553eb5a83c8bd52e972c892db49dc506c934c`.
 - Stage 1 Android build verification is complete locally. This does not replace running the updated GitHub Actions workflow on Ubuntu.
+
+## Stage 2 — Backend authentication and authorization (2026-12-22)
+
+- Added PostgreSQL account/session tables and an idempotent migration. Registration and login use asynchronous scrypt (`N=32768`, `r=8`, `p=3`) with a unique salt; sessions use 32-byte random bearer tokens, store only SHA-256 digests, expire after 30 days, and can be revoked by logout.
+- Protected `/api/v1/ai/chat`, added `/api/v1/auth/register`, `/login`, `/logout`, `/me`, and an owner-checked profile route. Email/password and chat inputs are strict; provider output is bounded and schema-validated. API errors are normalized and logs redact bearer headers and avoid logging request bodies or credentials.
+- Added exact-origin CORS configuration, per-IP process-local limits (30/minute globally; 5/15 minutes for registration/login), trusted-proxy HTTPS enforcement, and production PostgreSQL `sslmode=verify-full` validation.
+- Set the backend runtime floor and CI to Node.js 24+, avoiding the now end-of-life Node.js 20 line.
+- Added a backend CI job with temporary PostgreSQL, dependency audit, migration, TypeScript build, and integration tests. The npm lockfile is committed; `npm ci` succeeded and `npm audit --audit-level=high` reported 0 vulnerabilities.
+- Local PostgreSQL integration result before follow-up hardening: `npm test` passed 17 tests across configuration, registration, password hashing, login failures, session expiry/revocation, owner isolation, chat authentication, output validation, rate limits, CORS, and HTTPS proxy handling. Applying the migration twice to a fresh disposable database also succeeded.
+- Follow-up hardening: OpenAI-compatible output validation now accepts known optional `system_fingerprint`, `service_tier`, refusal, and token detail fields while continuing to reject malformed types and unknown fields. Integration tests cover HTTP 200 for valid extensions and HTTP 502 for malformed provider output.
+- Added `npm run sessions:cleanup` as a scheduler-friendly one-shot operation. It deletes expired or revoked rows only; a PostgreSQL test verifies an active session remains usable.
+- Follow-up local verification: TypeScript build and all 18 PostgreSQL-backed tests passed, including the provider compatibility and session cleanup cases.
+- Documented that Redis support is available in the rate-limit plugin ecosystem but is not configured or tested in this project. No distributed-limit claim is made. Backend CI permissions are explicitly read-only; Android's release-producing job retains write permission for GitHub Releases.
+- Remaining operational/product gaps: rate limits are process-local and need an implemented, multi-instance-tested shared store before multi-replica deployment; public registration has no email verification or recovery flow; Android has no login/token-storage client yet; chat history remains unpersisted.
