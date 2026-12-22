@@ -124,3 +124,15 @@ Next steps are to resolve the GitHub Actions approval/policy gate, add meaningfu
 - Pushed to `origin/main` and remote branch verified at that SHA.
 - GitHub run for this commit did not start the Android build workflow in the returned run list; the Pages workflow remained queued. Prior Android build workflow runs remain `action_required`.
 - The implementation-specific backend, PostgreSQL, OpenAPI and source checks above are the verified evidence for this milestone.
+
+## 14. Advanced platform milestone
+
+- Commit: `f265232c9e170129fadbe8ac43052cd2bfd71003`, pushed and remote branch verified.
+- Android SSE parsing and stop/cancel state support, message edit/delete/regenerate API integration and SSE parser tests were added.
+- Provider registry/RBAC foundations, encrypted provider credentials, provider health/configuration routes and a real administration HTML interface were added.
+- PostgreSQL migrations 004-007 added message management, provider/model/role/audit records, knowledge bases/chunks, agents/executions, sandbox workspaces/executions and integration catalog records.
+- RAG uses PostgreSQL `tsvector` full-text indexing and ranking. It is implemented and tested, not a vector/embedding implementation.
+- Agents use bounded provider calls with explicit iteration limits and execution records.
+- Sandbox live execution is explicitly blocked until isolated worker infrastructure exists; workspace execution is audited and cannot execute a host shell.
+- Verification: 29 backend tests pass, migrations 001-007 apply twice, npm audit reports 0 vulnerabilities, and OpenAPI lint passes with recommended-rule warnings.
+- CI for the pushed commit is `action_required`: run `51172418813`, direct URL `https://github.com/Y-S-94/Yousivar-Ui/actions/runs/51172418813`. It has no jobs to inspect until the repository owner completes the required GitHub approval/protection action.
