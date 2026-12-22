@@ -136,3 +136,11 @@ Next steps are to resolve the GitHub Actions approval/policy gate, add meaningfu
 - Sandbox live execution is explicitly blocked until isolated worker infrastructure exists; workspace execution is audited and cannot execute a host shell.
 - Verification: 29 backend tests pass, migrations 001-007 apply twice, npm audit reports 0 vulnerabilities, and OpenAPI lint passes with recommended-rule warnings.
 - CI for the pushed commit is `action_required`: run `51172418813`, direct URL `https://github.com/Y-S-94/Yousivar-Ui/actions/runs/51172418813`. It has no jobs to inspect until the repository owner completes the required GitHub approval/protection action.
+
+## 15. Latest CI blocker re-check
+
+- Latest report commit: `6a1c0fcaa383b88fa27fdd0ecf92ab20e5d62a1c`.
+- GitHub run `51172562016` remains `action_required` and shows no jobs.
+- Direct URL: `https://github.com/Y-S-94/Yousivar-Ui/actions/runs/51172562016`.
+- The repository API rejected direct approval of prior runs because they were push runs, not fork-pull-request runs queued by the Actions bot. No approval was bypassed.
+- Remote CI success is therefore BLOCKED and is not claimed.

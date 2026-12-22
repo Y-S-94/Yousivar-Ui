@@ -47,7 +47,7 @@
 - Usage/subscriptions/audit/notifications.
 - GitHub/Railway and external integration adapters.
 - Android Compose UI tests and Room/offline cache if required.
-- Remote GitHub Actions verification and approval policy resolution.
+- Remote GitHub Actions verification remains blocked: run `51172562016` is `action_required` with no jobs, despite the chat approval attempt. Required action must be completed on the GitHub run page.
 - - Android SSE consumption and additional UI controls (implemented source; APK build still unverified locally).
 - Provider registry, agents, RAG, admin and external integrations.
 
