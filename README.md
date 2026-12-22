@@ -679,6 +679,7 @@ Detailed remaining work is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ### Architecture, API, and planned platform guides
 
+- [Implementation audit](docs/IMPLEMENTATION_AUDIT.md) and [latest implementation report](docs/FINAL_IMPLEMENTATION_REPORT.md)
 - [Architecture and implementation status](docs/ARCHITECTURE.md)
 - [OpenAPI contract for implemented routes only](backend/openapi/openapi.yaml) and [API reference](docs/API_REFERENCE.md)
 - [Project roadmap](docs/PROJECT_ROADMAP.md)
