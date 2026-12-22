@@ -49,6 +49,7 @@ data class MessageDto(
     val model: String?,
     val usage: MessageUsageDto?,
     val createdAt: String,
+    val editedAt: String? = null,
 )
 
 data class ConversationDetailDto(

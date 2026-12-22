@@ -60,4 +60,26 @@ interface ApiService {
 
     @GET("/api/v1/tools")
     suspend fun listTools(@Header("Authorization") authorization: String): ToolListDto
+
+    @PATCH("/api/v1/conversations/{conversationId}/messages/{messageId}")
+    suspend fun editMessage(
+        @Header("Authorization") authorization: String,
+        @Path("conversationId") conversationId: String,
+        @Path("messageId") messageId: String,
+        @Body request: SendMessageRequest,
+    ): MessageDto
+
+    @DELETE("/api/v1/conversations/{conversationId}/messages/{messageId}")
+    suspend fun deleteMessage(
+        @Header("Authorization") authorization: String,
+        @Path("conversationId") conversationId: String,
+        @Path("messageId") messageId: String,
+    )
+
+    @POST("/api/v1/conversations/{conversationId}/messages/{messageId}/regenerate")
+    suspend fun regenerateMessage(
+        @Header("Authorization") authorization: String,
+        @Path("conversationId") conversationId: String,
+        @Path("messageId") messageId: String,
+    ): MessageDto
 }

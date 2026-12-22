@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -217,7 +219,10 @@ private fun HomeScreen(arabic: Boolean, onChat: () -> Unit, onTools: () -> Unit)
 @Composable
 private fun ChatScreen(viewModel: YousivarViewModel, arabic: Boolean) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editingText by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         if (state.currentConversation == null) viewModel.createConversation()
     }
@@ -247,8 +252,46 @@ private fun ChatScreen(viewModel: YousivarViewModel, arabic: Boolean) {
                     ) {
                         Text(if (message.role == "user") "YOU" else "Ω", color = Muted, fontSize = 9.sp)
                         Spacer(Modifier.height(4.dp))
-                        Text(message.content, color = Silver)
+                        if (editingId == message.id) {
+                            OutlinedTextField(editingText, { editingText = it }, Modifier.fillMaxWidth())
+                            Row {
+                                TextButton(onClick = {
+                                    viewModel.editMessage(message.id, editingText)
+                                    editingId = null
+                                }) { Text("Save") }
+                                TextButton(onClick = { editingId = null }) { Text("Cancel") }
+                            }
+                        } else {
+                            Text(message.content, color = Silver)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            IconButton(onClick = { clipboard.setText(AnnotatedString(message.content)) }) {
+                                Icon(Icons.Outlined.ContentCopy, null, tint = Muted)
+                            }
+                            if (message.role == "user") {
+                                IconButton(onClick = { editingId = message.id; editingText = message.content }) {
+                                    Icon(Icons.Outlined.Edit, null, tint = Muted)
+                                }
+                            }
+                            if (message.role == "assistant") {
+                                IconButton(onClick = { viewModel.regenerateMessage(message.id) }) {
+                                    Icon(Icons.Outlined.Refresh, null, tint = Muted)
+                                }
+                            }
+                            IconButton(onClick = { viewModel.deleteMessage(message.id) }) {
+                                Icon(Icons.Outlined.Delete, null, tint = Muted)
+                            }
+                        }
                     }
+                }
+            }
+            if (state.streamState == StreamState.Streaming || state.streamState == StreamState.Connecting) {
+                item {
+                    Text(
+                        state.streamingText.ifEmpty { "Connecting…" },
+                        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(14.dp),
+                        color = Silver,
+                    )
                 }
             }
         }
@@ -266,14 +309,20 @@ private fun ChatScreen(viewModel: YousivarViewModel, arabic: Boolean) {
                     inner()
                 },
             )
-            IconButton(
-                enabled = !state.loading && draft.trim().isNotEmpty() && state.currentConversation != null,
-                onClick = {
-                    val content = draft.trim()
-                    draft = ""
-                    viewModel.sendMessage(content)
-                },
-            ) { Icon(Icons.Outlined.ArrowUpward, null, tint = Silver) }
+            if (state.loading) {
+                IconButton(onClick = { viewModel.stopStreaming() }) {
+                    Icon(Icons.Outlined.StopCircle, null, tint = Silver)
+                }
+            } else {
+                IconButton(
+                    enabled = draft.trim().isNotEmpty() && state.currentConversation != null,
+                    onClick = {
+                        val content = draft.trim()
+                        draft = ""
+                        viewModel.sendMessage(content)
+                    },
+                ) { Icon(Icons.Outlined.ArrowUpward, null, tint = Silver) }
+            }
         }
     }
 }

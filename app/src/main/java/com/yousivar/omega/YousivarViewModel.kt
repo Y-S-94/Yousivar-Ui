@@ -8,6 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 data class AppUiState(
     val authenticated: Boolean = false,
@@ -17,12 +23,17 @@ data class AppUiState(
     val conversations: List<ConversationDto> = emptyList(),
     val currentConversation: ConversationDetailDto? = null,
     val tools: List<ToolDto> = emptyList(),
+    val streamState: StreamState = StreamState.Idle,
+    val streamingText: String = "",
 )
+
+enum class StreamState { Idle, Connecting, Streaming, Completed, Failed, Cancelled }
 
 class YousivarViewModel(application: Application) : AndroidViewModel(application) {
     private val storage = SessionStorage(application)
     private val _state = MutableStateFlow(AppUiState(authenticated = storage.getToken()?.isNotBlank() == true))
     val state: StateFlow<AppUiState> = _state.asStateFlow()
+    private var streamJob: Job? = null
 
     init {
         if (_state.value.authenticated) refreshSession()
@@ -108,14 +119,15 @@ class YousivarViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        fun refreshTools() {
-            viewModelScope.launch {
-                try {
-                    val result = service().listTools(bearer())
-                    _state.value = _state.value.copy(tools = result.tools, error = null)
-                } catch (error: Throwable) {
-                    _state.value = _state.value.copy(error = friendlyError(error))
-                }
+    }
+
+    fun refreshTools() {
+        viewModelScope.launch {
+            try {
+                val result = service().listTools(bearer())
+                _state.value = _state.value.copy(tools = result.tools, error = null)
+            } catch (error: Throwable) {
+                _state.value = _state.value.copy(error = friendlyError(error))
             }
         }
     }
@@ -147,18 +159,121 @@ class YousivarViewModel(application: Application) : AndroidViewModel(application
 
     fun sendMessage(content: String) {
         val conversationId = _state.value.currentConversation?.id ?: return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
+        streamJob?.cancel()
+        streamJob = viewModelScope.launch(Dispatchers.IO) {
+            val baseUrl = storage.getBaseUrl()
+            val url = baseUrl.ensureTrailingSlashForUrl() + "api/v1/conversations/$conversationId/messages/stream"
+            val body = """{"content":${org.json.JSONObject.quote(content.trim())},"model":null}"""
+                .toRequestBody("application/json".toMediaType())
+            val request = Request.Builder()
+                .url(url)
+                .header("Authorization", bearer())
+                .header("Accept", "text/event-stream")
+                .post(body)
+                .build()
+            val client = ApiClient.rawClient()
+            withContext(Dispatchers.Main) {
+                _state.value = _state.value.copy(
+                    loading = true,
+                    error = null,
+                    streamState = StreamState.Connecting,
+                    streamingText = "",
+                )
+            }
             try {
-                val response = service().sendMessage(bearer(), conversationId, SendMessageRequest(content.trim()))
-                val detail = service().conversation(bearer(), conversationId)
-                _state.value = _state.value.copy(currentConversation = detail, loading = false)
-                refreshConversations()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw HttpException(
+                        retrofit2.Response.error<Any>(response.body ?: okhttp3.ResponseBody.create(
+                            "application/json".toMediaType(),
+                            """{"error":"provider_error"}""",
+                        ), response),
+                    )
+                    val source = response.body?.source() ?: throw java.io.IOException("Empty SSE response")
+                    var completed = false
+                    while (!source.exhausted()) {
+                        val line = source.readUtf8Line() ?: break
+                        val event = SseParser.parseLine(line)
+                        if (event != null) {
+                            when (event.type) {
+                                "delta" -> {
+                                    val detail = _state.value.currentConversation
+                                    val partial = _state.value.streamingText + event.content
+                                    withContext(Dispatchers.Main) {
+                                        _state.value = _state.value.copy(
+                                            streamState = StreamState.Streaming,
+                                            streamingText = partial,
+                                            loading = true,
+                                        )
+                                    }
+                                }
+                                "done" -> {
+                                    completed = true
+                                    val detail = service().conversation(bearer(), conversationId)
+                                    withContext(Dispatchers.Main) {
+                                        _state.value = _state.value.copy(
+                                            currentConversation = detail,
+                                            loading = false,
+                                            streamState = StreamState.Completed,
+                                            streamingText = "",
+                                        )
+                                        refreshConversations()
+                                    }
+                                }
+                                "error" -> throw java.io.IOException(event.error ?: "Streaming provider error")
+                            }
+                        }
+                    }
+                    if (!completed) throw java.io.IOException("SSE connection interrupted")
+                }
             } catch (error: Throwable) {
-                _state.value = _state.value.copy(loading = false, error = friendlyError(error))
+                val cancelled = streamJob?.isCancelled == true || error is kotlinx.coroutines.CancellationException
+                val partial = _state.value.streamingText
+                if (partial.isNotEmpty()) {
+                    try {
+                        val detail = service().conversation(bearer(), conversationId)
+                        withContext(Dispatchers.Main) {
+                            _state.value = _state.value.copy(
+                                currentConversation = detail,
+                                loading = false,
+                                streamState = if (cancelled) StreamState.Cancelled else StreamState.Failed,
+                                streamingText = partial,
+                                error = if (cancelled) null else "Stream interrupted. Partial response preserved.",
+                            )
+                        }
+                    } catch (_: Throwable) {
+                        withContext(Dispatchers.Main) {
+                            _state.value = _state.value.copy(
+                                loading = false,
+                                streamState = if (cancelled) StreamState.Cancelled else StreamState.Failed,
+                                streamingText = partial,
+                                error = if (cancelled) null else "Stream interrupted.",
+                            )
+                        }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        _state.value = _state.value.copy(
+                            loading = false,
+                            streamState = if (cancelled) StreamState.Cancelled else StreamState.Failed,
+                            error = if (cancelled) null else friendlyError(error),
+                        )
+                    }
+                }
             }
         }
     }
+
+    fun stopStreaming() {
+        streamJob?.cancel()
+        streamJob = null
+        _state.value = _state.value.copy(
+            loading = false,
+            streamState = StreamState.Cancelled,
+        )
+    }
+
+    private fun String.ensureTrailingSlashForUrl(): String =
+        if (endsWith("/")) this else "$this/"
 
     fun renameConversation(title: String) {
         val conversationId = _state.value.currentConversation?.id ?: return
@@ -182,6 +297,43 @@ class YousivarViewModel(application: Application) : AndroidViewModel(application
                 refreshConversations()
             } catch (error: Throwable) {
                 _state.value = _state.value.copy(error = friendlyError(error))
+            }
+        }
+
+        fun editMessage(messageId: String, content: String) {
+            val conversationId = _state.value.currentConversation?.id ?: return
+            viewModelScope.launch {
+                try {
+                    service().editMessage(bearer(), conversationId, messageId, SendMessageRequest(content.trim()))
+                    openConversation(conversationId)
+                } catch (error: Throwable) {
+                    _state.value = _state.value.copy(error = friendlyError(error))
+                }
+            }
+        }
+
+        fun deleteMessage(messageId: String) {
+            val conversationId = _state.value.currentConversation?.id ?: return
+            viewModelScope.launch {
+                try {
+                    service().deleteMessage(bearer(), conversationId, messageId)
+                    openConversation(conversationId)
+                } catch (error: Throwable) {
+                    _state.value = _state.value.copy(error = friendlyError(error))
+                }
+            }
+        }
+
+        fun regenerateMessage(messageId: String) {
+            val conversationId = _state.value.currentConversation?.id ?: return
+            viewModelScope.launch {
+                _state.value = _state.value.copy(loading = true, error = null)
+                try {
+                    service().regenerateMessage(bearer(), conversationId, messageId)
+                    openConversation(conversationId)
+                } catch (error: Throwable) {
+                    _state.value = _state.value.copy(loading = false, error = friendlyError(error))
+                }
             }
         }
     }

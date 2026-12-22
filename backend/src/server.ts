@@ -7,11 +7,13 @@ import type { AppConfig } from './config.js';
 import { fastifyServerOptions } from './config.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { createSessionToken, hashSessionToken, sessionExpiry } from './sessions.js';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 interface AuthContext {
   userId: string;
   email: string;
   tokenHash: string;
+  role: string;
 }
 
 declare module 'fastify' {
@@ -121,6 +123,44 @@ function pgCode(error: unknown): string | undefined {
 
 function isValidPasswordBytes(password: string): boolean {
   return Buffer.byteLength(password, 'utf8') <= 1024;
+}
+
+function providerEncryptionKey(): Buffer {
+  const secret = process.env.CREDENTIAL_ENCRYPTION_KEY?.trim();
+  if (!secret) throw new Error('CREDENTIAL_ENCRYPTION_KEY is required for provider credentials');
+  return createHash('sha256').update(secret).digest();
+}
+
+function encryptProviderSecret(value: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', providerEncryptionKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+  return `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${ciphertext.toString('base64url')}`;
+}
+
+function decryptProviderSecret(value: string): string {
+  const [ivPart, tagPart, ciphertextPart, ...extra] = value.split('.');
+  if (!ivPart || !tagPart || !ciphertextPart || extra.length) throw new Error('Invalid provider credential');
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    providerEncryptionKey(),
+    Buffer.from(ivPart, 'base64url'),
+  );
+  decipher.setAuthTag(Buffer.from(tagPart, 'base64url'));
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertextPart, 'base64url')),
+    decipher.final(),
+  ]).toString('utf8');
+}
+
+function textChunks(text: string, size = 1200): string[] {
+  const normalized = text.replace(/\r\n/g, '\n').trim();
+  if (!normalized) return [];
+  const chunks: string[] = [];
+  for (let index = 0; index < normalized.length; index += size) {
+    chunks.push(normalized.slice(index, index + size));
+  }
+  return chunks;
 }
 
 async function readProviderJson(response: Response): Promise<unknown> {
@@ -261,11 +301,12 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
 
     const tokenHash = hashSessionToken(match[1]);
     try {
-      const result = await pool.query<{ id: string; email: string }>(
-        `SELECT u.id, u.email
+      const result = await pool.query<{ id: string; email: string; role: string }>(
+        `SELECT u.id, u.email, u.role
            FROM app_sessions s
            JOIN app_users u ON u.id = s.user_id
-          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
+          WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+            AND s.expires_at > now() AND u.suspended_at IS NULL`,
         [tokenHash],
       );
       const user = result.rows[0];
@@ -274,7 +315,7 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
         sendError(reply, 401, 'unauthorized');
         return;
       }
-      request.auth = { userId: user.id, email: user.email, tokenHash };
+      request.auth = { userId: user.id, email: user.email, tokenHash, role: user.role };
     } catch (error) {
       request.log.error({ event: 'auth.session.lookup_failed', requestId: request.id }, 'Session lookup failed');
       sendError(reply, 503, 'service_unavailable');
@@ -500,6 +541,417 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
     return reply.send(userSchema.parse(user));
   });
 
+  app.get('/api/v1/admin/providers', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    if (!['administrator', 'super_administrator'].includes(request.auth.role)) return sendError(reply, 404, 'not_found');
+    const result = await pool.query(
+      `SELECT id, name, kind, base_url, credential_label, enabled, created_at, updated_at
+         FROM app_providers ORDER BY name`,
+    );
+    return reply.send({
+      providers: result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        kind: row.kind,
+        baseUrl: row.base_url,
+        credentialConfigured: row.credential_label != null,
+        credentialLabel: row.credential_label,
+        enabled: row.enabled,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString(),
+      })),
+    });
+  });
+
+  app.post('/api/v1/admin/providers', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    if (!['administrator', 'super_administrator'].includes(request.auth.role)) return sendError(reply, 404, 'not_found');
+    const body = z.object({
+      id: z.string().regex(/^[a-z0-9-]{2,64}$/),
+      name: z.string().trim().min(1).max(120),
+      kind: z.enum(['openai-compatible', 'groq', 'pollinations', 'ollama', 'local']),
+      baseUrl: z.string().url().max(500),
+      apiKey: z.string().min(1).max(4096).optional(),
+      enabled: z.boolean().optional(),
+    }).strict().safeParse(request.body);
+    if (!body.success) return sendError(reply, 400, 'invalid_request');
+    let parsed: URL;
+    try { parsed = new URL(body.data.baseUrl); } catch { return sendError(reply, 400, 'invalid_request'); }
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password || parsed.hash) {
+      return sendError(reply, 400, 'invalid_request');
+    }
+    if (config.nodeEnv === 'production' && parsed.protocol !== 'https:') return sendError(reply, 400, 'invalid_request');
+    let ciphertext: string | null = null;
+    let credentialLabel: string | null = null;
+    if (body.data.apiKey) {
+      if (!process.env.CREDENTIAL_ENCRYPTION_KEY?.trim()) return sendError(reply, 503, 'service_unavailable');
+      ciphertext = encryptProviderSecret(body.data.apiKey);
+      credentialLabel = 'API key';
+    }
+    const result = await pool.query(
+      `INSERT INTO app_providers
+         (id, name, kind, base_url, credential_ciphertext, credential_label, enabled)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         name = EXCLUDED.name,
+         kind = EXCLUDED.kind,
+         base_url = EXCLUDED.base_url,
+         credential_ciphertext = COALESCE(EXCLUDED.credential_ciphertext, app_providers.credential_ciphertext),
+         credential_label = COALESCE(EXCLUDED.credential_label, app_providers.credential_label),
+         enabled = EXCLUDED.enabled,
+         updated_at = now()
+       RETURNING id, name, kind, base_url, credential_label, enabled, created_at, updated_at`,
+      [body.data.id, body.data.name, body.data.kind, parsed.toString().replace(/\/$/, ''),
+       ciphertext, credentialLabel, body.data.enabled ?? false],
+    );
+    await pool.query(
+      `INSERT INTO app_admin_audit (actor_user_id, action, target_type, target_id, metadata)
+       VALUES ($1, 'provider.upsert', 'provider', $2, '{}'::jsonb)`,
+      [request.auth.userId, body.data.id],
+    );
+    const row = result.rows[0];
+    return reply.code(201).send({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      baseUrl: row.base_url,
+      credentialConfigured: row.credential_label != null,
+      credentialLabel: row.credential_label,
+      enabled: row.enabled,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    });
+  });
+
+  app.post<{ Params: { providerId: string } }>('/api/v1/admin/providers/:providerId/health', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    if (!['administrator', 'super_administrator'].includes(request.auth.role)) return sendError(reply, 404, 'not_found');
+    const result = await pool.query(
+      'SELECT id, name, base_url, credential_ciphertext, enabled FROM app_providers WHERE id = $1',
+      [request.params.providerId],
+    );
+    if (!result.rows[0]) return sendError(reply, 404, 'not_found');
+    const provider = result.rows[0];
+    if (!provider.enabled) return reply.send({ providerId: provider.id, status: 'disabled', checkedAt: new Date().toISOString() });
+    if (!provider.credential_ciphertext) return reply.send({ providerId: provider.id, status: 'requires_configuration', checkedAt: new Date().toISOString() });
+    return reply.send({ providerId: provider.id, status: 'configured', checkedAt: new Date().toISOString() });
+  });
+
+  app.post('/api/v1/knowledge-bases', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const body = z.object({
+      name: z.string().trim().min(1).max(200),
+      description: z.string().trim().max(1000).optional(),
+    }).strict().safeParse(request.body);
+    if (!body.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      `INSERT INTO app_knowledge_bases (user_id, name, description)
+       VALUES ($1, $2, $3)
+       RETURNING id, name, description, created_at, updated_at`,
+      [request.auth.userId, body.data.name, body.data.description ?? null],
+    );
+    const row = result.rows[0];
+    return reply.code(201).send({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    });
+  });
+
+  app.get('/api/v1/knowledge-bases', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const result = await pool.query(
+      `SELECT id, name, description, created_at, updated_at
+         FROM app_knowledge_bases WHERE user_id = $1
+         ORDER BY updated_at DESC`,
+      [request.auth.userId],
+    );
+    return reply.send({
+      knowledgeBases: result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString(),
+      })),
+    });
+  });
+
+  app.post<{ Params: { knowledgeBaseId: string } }>('/api/v1/knowledge-bases/:knowledgeBaseId/documents', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ knowledgeBaseId: z.string().uuid() }).safeParse(request.params);
+    const body = z.object({
+      name: z.string().trim().min(1).max(255),
+      mimeType: z.enum(['text/plain', 'text/markdown', 'application/json', 'text/csv']),
+      content: z.string().min(1).max(2_000_000),
+    }).strict().safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const owned = await pool.query(
+      'SELECT id FROM app_knowledge_bases WHERE id = $1 AND user_id = $2',
+      [params.data.knowledgeBaseId, request.auth.userId],
+    );
+    if (!owned.rows[0]) return sendError(reply, 404, 'not_found');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        `INSERT INTO app_knowledge_documents
+           (knowledge_base_id, user_id, name, mime_type, status, byte_size, content)
+         VALUES ($1, $2, $3, $4, 'indexing', $5, $6)
+         RETURNING id, name, mime_type, status, byte_size, created_at`,
+        [params.data.knowledgeBaseId, request.auth.userId, body.data.name, body.data.mimeType,
+         Buffer.byteLength(body.data.content, 'utf8'), body.data.content],
+      );
+      const document = inserted.rows[0];
+      const chunks = textChunks(body.data.content);
+      for (let index = 0; index < chunks.length; index++) {
+        await client.query(
+          `INSERT INTO app_document_chunks
+             (document_id, knowledge_base_id, user_id, chunk_index, content, search_vector, metadata)
+           VALUES ($1, $2, $3, $4, $5, to_tsvector('simple', $5), $6)`,
+          [document.id, params.data.knowledgeBaseId, request.auth.userId, index, chunks[index],
+           JSON.stringify({ name: body.data.name, mimeType: body.data.mimeType })],
+        );
+      }
+      await client.query(
+        `UPDATE app_knowledge_documents
+            SET status = 'indexed', indexed_at = now()
+          WHERE id = $1`,
+        [document.id],
+      );
+      await client.query(
+        `UPDATE app_knowledge_bases SET updated_at = now() WHERE id = $1`,
+        [params.data.knowledgeBaseId],
+      );
+      await client.query('COMMIT');
+      return reply.code(201).send({
+        id: document.id,
+        name: document.name,
+        mimeType: document.mime_type,
+        status: 'indexed',
+        byteSize: document.byte_size,
+        chunkCount: chunks.length,
+        createdAt: document.created_at.toISOString(),
+      });
+    } catch {
+      await client.query('ROLLBACK');
+      throw new Error('internal_error');
+    } finally {
+      client.release();
+    }
+  });
+
+  app.post<{ Params: { knowledgeBaseId: string } }>('/api/v1/knowledge-bases/:knowledgeBaseId/search', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ knowledgeBaseId: z.string().uuid() }).safeParse(request.params);
+    const body = z.object({ query: z.string().trim().min(1).max(500), limit: z.number().int().min(1).max(50).optional() }).strict().safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const owned = await pool.query(
+      'SELECT id FROM app_knowledge_bases WHERE id = $1 AND user_id = $2',
+      [params.data.knowledgeBaseId, request.auth.userId],
+    );
+    if (!owned.rows[0]) return sendError(reply, 404, 'not_found');
+    const result = await pool.query(
+      `SELECT c.id, c.document_id, d.name AS document_name, c.chunk_index, c.content,
+              ts_rank_cd(c.search_vector, plainto_tsquery('simple', $3)) AS rank
+         FROM app_document_chunks c
+         JOIN app_knowledge_documents d ON d.id = c.document_id
+        WHERE c.knowledge_base_id = $1 AND c.user_id = $2
+          AND c.search_vector @@ plainto_tsquery('simple', $3)
+        ORDER BY rank DESC
+        LIMIT $4`,
+      [params.data.knowledgeBaseId, request.auth.userId, body.data.query, body.data.limit ?? 10],
+    );
+    return reply.send({
+      results: result.rows.map((row) => ({
+        chunkId: row.id,
+        documentId: row.document_id,
+        documentName: row.document_name,
+        chunkIndex: row.chunk_index,
+        content: row.content,
+        rank: Number(row.rank),
+      })),
+    });
+  });
+
+  app.post('/api/v1/agents', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const body = z.object({
+      name: z.string().trim().min(1).max(120),
+      instructions: z.string().trim().min(1).max(30_000),
+      model: z.string().trim().min(1).max(120).nullable().optional(),
+      maxIterations: z.number().int().min(1).max(10).optional(),
+    }).strict().safeParse(request.body);
+    if (!body.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      `INSERT INTO app_agents (user_id, name, instructions, model, max_iterations)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, name, instructions, model, enabled, max_iterations, created_at, updated_at`,
+      [request.auth.userId, body.data.name, body.data.instructions, body.data.model ?? null,
+       body.data.maxIterations ?? 5],
+    );
+    const row = result.rows[0];
+    return reply.code(201).send({
+      id: row.id,
+      name: row.name,
+      instructions: row.instructions,
+      model: row.model,
+      enabled: row.enabled,
+      maxIterations: row.max_iterations,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    });
+  });
+
+  app.get('/api/v1/agents', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const result = await pool.query(
+      `SELECT id, name, instructions, model, enabled, max_iterations, created_at, updated_at
+         FROM app_agents WHERE user_id = $1 ORDER BY updated_at DESC`,
+      [request.auth.userId],
+    );
+    return reply.send({
+      agents: result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        instructions: row.instructions,
+        model: row.model,
+        enabled: row.enabled,
+        maxIterations: row.max_iterations,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString(),
+      })),
+    });
+  });
+
+  app.post<{ Params: { agentId: string } }>('/api/v1/agents/:agentId/run', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ agentId: z.string().uuid() }).safeParse(request.params);
+    const body = z.object({ input: z.string().trim().min(1).max(30_000) }).strict().safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const agent = await pool.query(
+      `SELECT id, instructions, model, max_iterations, enabled
+         FROM app_agents WHERE id = $1 AND user_id = $2`,
+      [params.data.agentId, request.auth.userId],
+    );
+    if (!agent.rows[0] || !agent.rows[0].enabled) return sendError(reply, 404, 'not_found');
+    if (!config.aiBaseUrl || !config.aiApiKey) return sendError(reply, 503, 'provider_not_configured');
+    const execution = await pool.query(
+      `INSERT INTO app_agent_executions (agent_id, user_id, status, input)
+       VALUES ($1, $2, 'running', $3) RETURNING id`,
+      [params.data.agentId, request.auth.userId, body.data.input],
+    );
+    const executionId = execution.rows[0].id;
+    try {
+      const response = await providerFetch(`${config.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${config.aiApiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model: agent.rows[0].model ?? 'default',
+          messages: [
+            { role: 'system', content: agent.rows[0].instructions },
+            { role: 'user', content: body.data.input },
+          ],
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error('provider_error');
+      }
+      const payload = await readProviderJson(response);
+      const output = providerResponseSchema.safeParse(payload);
+      if (!output.success) throw new Error('invalid_provider_response');
+      const content = output.data.choices[0]?.message.content;
+      if (!content) throw new Error('invalid_provider_response');
+      await pool.query(
+        `UPDATE app_agent_executions
+            SET status = 'succeeded', output = $2, iteration_count = 1, completed_at = now()
+          WHERE id = $1`,
+        [executionId, content],
+      );
+      return reply.send({ executionId, status: 'succeeded', iterationCount: 1, output: content });
+    } catch (error) {
+      const normalized = error instanceof Error ? error.name : 'provider_error';
+      await pool.query(
+        `UPDATE app_agent_executions
+            SET status = 'failed', error = $2, completed_at = now()
+          WHERE id = $1`,
+        [executionId, normalized],
+      );
+      return sendError(reply, 502, 'provider_unavailable');
+    }
+  });
+
+  app.post('/api/v1/sandbox/workspaces', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const body = z.object({ name: z.string().trim().min(1).max(120) }).strict().safeParse(request.body);
+    if (!body.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      `INSERT INTO app_sandbox_workspaces (user_id, name, status)
+       VALUES ($1, $2, 'provisioned')
+       RETURNING id, name, status, created_at`,
+      [request.auth.userId, body.data.name],
+    );
+    const row = result.rows[0];
+    return reply.code(201).send({
+      id: row.id,
+      name: row.name,
+      status: 'BLOCKED',
+      liveExecution: false,
+      createdAt: row.created_at.toISOString(),
+    });
+  });
+
+  app.get('/api/v1/integrations', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const result = await pool.query(
+      `SELECT id, name, category, enabled, credential_label, updated_at
+         FROM app_integrations ORDER BY category, name`,
+    );
+    return reply.send({
+      integrations: result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        status: row.enabled ? 'configured' : 'requires_configuration',
+        credentialConfigured: row.credential_label != null,
+        enabled: row.enabled,
+        updatedAt: row.updated_at.toISOString(),
+      })),
+    });
+  });
+
+  app.post<{ Params: { workspaceId: string } }>('/api/v1/sandbox/workspaces/:workspaceId/execute', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ workspaceId: z.string().uuid() }).safeParse(request.params);
+    const body = z.object({ command: z.string().trim().min(1).max(4096) }).strict().safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const owned = await pool.query(
+      'SELECT id FROM app_sandbox_workspaces WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
+      [params.data.workspaceId, request.auth.userId],
+    );
+    if (!owned.rows[0]) return sendError(reply, 404, 'not_found');
+    const execution = await pool.query(
+      `INSERT INTO app_sandbox_executions
+         (workspace_id, user_id, command, status, audit_result)
+       VALUES ($1, $2, $3, 'blocked', 'live execution unavailable: isolated worker infrastructure is not provisioned')
+       RETURNING id, status, audit_result, started_at`,
+      [params.data.workspaceId, request.auth.userId, body.data.command],
+    );
+    const row = execution.rows[0];
+    return reply.code(202).send({
+      executionId: row.id,
+      status: 'BLOCKED',
+      liveExecution: false,
+      reason: row.audit_result,
+      startedAt: row.started_at.toISOString(),
+    });
+  });
+
   app.get<{ Params: { userId: string } }>('/api/v1/users/:userId', { preHandler: authenticate }, async (request, reply) => {
     if (!request.auth) return sendError(reply, 401, 'unauthorized');
     const params = z.object({ userId: z.string().uuid() }).strict().safeParse(request.params);
@@ -585,7 +1037,7 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
     const messages = await pool.query(
       `SELECT id, role, content, model, prompt_tokens, completion_tokens, total_tokens, created_at
          FROM app_messages
-        WHERE conversation_id = $1 AND user_id = $2
+        WHERE conversation_id = $1 AND user_id = $2 AND deleted_at IS NULL
         ORDER BY created_at ASC, id ASC`,
       [parsed.data.conversationId, request.auth.userId],
     );
@@ -651,6 +1103,150 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
     );
     if (result.rowCount === 0) return sendError(reply, 404, 'conversation_not_found');
     return reply.code(204).send();
+  });
+
+  app.patch<{ Params: { conversationId: string; messageId: string } }>('/api/v1/conversations/:conversationId/messages/:messageId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({
+      conversationId: z.string().uuid(),
+      messageId: z.string().uuid(),
+    }).safeParse(request.params);
+    const body = z.object({ content: z.string().trim().min(1).max(30_000) }).strict().safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      `UPDATE app_messages m
+          SET content = $3, edited_at = now()
+         FROM app_conversations c
+        WHERE m.id = $1 AND m.conversation_id = $2
+          AND c.id = m.conversation_id AND c.user_id = $4
+          AND m.user_id = $4 AND m.role = 'user' AND m.deleted_at IS NULL
+        RETURNING m.id, m.role, m.content, m.model, m.created_at, m.edited_at`,
+      [params.data.messageId, params.data.conversationId, body.data.content, request.auth.userId],
+    );
+    if (!result.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    await pool.query(
+      `UPDATE app_conversations SET updated_at = now()
+        WHERE id = $1 AND user_id = $2`,
+      [params.data.conversationId, request.auth.userId],
+    );
+    const row = result.rows[0];
+    return reply.send({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+      model: row.model,
+      usage: null,
+      createdAt: row.created_at.toISOString(),
+      editedAt: row.edited_at?.toISOString() ?? null,
+    });
+  });
+
+  app.delete<{ Params: { conversationId: string; messageId: string } }>('/api/v1/conversations/:conversationId/messages/:messageId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({
+      conversationId: z.string().uuid(),
+      messageId: z.string().uuid(),
+    }).safeParse(request.params);
+    if (!params.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      `UPDATE app_messages m
+          SET deleted_at = now()
+         FROM app_conversations c
+        WHERE m.id = $1 AND m.conversation_id = $2
+          AND c.id = m.conversation_id AND c.user_id = $3
+          AND m.user_id = $3 AND m.deleted_at IS NULL
+        RETURNING m.id`,
+      [params.data.messageId, params.data.conversationId, request.auth.userId],
+    );
+    if (!result.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    return reply.code(204).send();
+  });
+
+  app.post<{ Params: { conversationId: string; messageId: string } }>('/api/v1/conversations/:conversationId/messages/:messageId/regenerate', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({
+      conversationId: z.string().uuid(),
+      messageId: z.string().uuid(),
+    }).safeParse(request.params);
+    if (!params.success) return sendError(reply, 400, 'invalid_request');
+    const source = await pool.query(
+      `SELECT m.id, m.role
+         FROM app_messages m
+         JOIN app_conversations c ON c.id = m.conversation_id
+        WHERE m.id = $1 AND m.conversation_id = $2
+          AND c.user_id = $3 AND m.user_id = $3
+          AND m.role = 'assistant' AND m.deleted_at IS NULL`,
+      [params.data.messageId, params.data.conversationId, request.auth.userId],
+    );
+    if (!source.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    await pool.query(
+      `UPDATE app_messages SET deleted_at = now()
+        WHERE id = $1 AND conversation_id = $2 AND user_id = $3`,
+      [params.data.messageId, params.data.conversationId, request.auth.userId],
+    );
+    const conversation = await pool.query(
+      `SELECT id, model, system_prompt
+         FROM app_conversations WHERE id = $1 AND user_id = $2`,
+      [params.data.conversationId, request.auth.userId],
+    );
+    if (!conversation.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    if (!config.aiBaseUrl || !config.aiApiKey) return sendError(reply, 503, 'provider_not_configured');
+    const history = await pool.query<{ role: 'system' | 'user' | 'assistant'; content: string }>(
+      `SELECT role, content
+         FROM app_messages
+        WHERE conversation_id = $1 AND user_id = $2 AND deleted_at IS NULL
+        ORDER BY created_at ASC, id ASC
+        LIMIT 80`,
+      [params.data.conversationId, request.auth.userId],
+    );
+    const model = conversation.rows[0].model ?? 'default';
+    const messages = [
+      ...(conversation.rows[0].system_prompt ? [{ role: 'system' as const, content: conversation.rows[0].system_prompt }] : []),
+      ...history.rows,
+    ];
+    let response: Response;
+    try {
+      response = await providerFetch(`${config.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${config.aiApiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model, messages, stream: false }),
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch {
+      return sendError(reply, 502, 'provider_unavailable');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      return sendError(reply, 502, 'provider_error');
+    }
+    let payload: unknown;
+    try { payload = await readProviderJson(response); } catch { return sendError(reply, 502, 'invalid_provider_response'); }
+    const output = providerResponseSchema.safeParse(payload);
+    if (!output.success) return sendError(reply, 502, 'invalid_provider_response');
+    const content = output.data.choices[0]?.message.content;
+    if (!content) return sendError(reply, 502, 'invalid_provider_response');
+    const usage = output.data.usage;
+    const result = await pool.query(
+      `INSERT INTO app_messages
+         (conversation_id, user_id, role, content, model, prompt_tokens, completion_tokens, total_tokens)
+       VALUES ($1, $2, 'assistant', $3, $4, $5, $6, $7)
+       RETURNING id, role, content, model, prompt_tokens, completion_tokens, total_tokens, created_at`,
+      [params.data.conversationId, request.auth.userId, content, output.data.model,
+       usage?.prompt_tokens ?? null, usage?.completion_tokens ?? null, usage?.total_tokens ?? null],
+    );
+    const row = result.rows[0];
+    return reply.send({
+      id: row.id,
+      role: row.role,
+      content: row.content,
+      model: row.model,
+      usage: usage ? {
+        promptTokens: usage.prompt_tokens,
+        completionTokens: usage.completion_tokens,
+        totalTokens: usage.total_tokens,
+      } : null,
+      createdAt: row.created_at.toISOString(),
+    });
   });
 
   app.post<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId/messages', { preHandler: authenticate }, async (request, reply) => {

@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-22
 **Branch:** `main`
-**Latest implementation commit:** `7a994a945e2ca308bfd62b46e8325b0624f03ff8`
+**Latest implementation commit:** Pending
 
 ## Completed modules
 
@@ -22,6 +22,11 @@
 - Real tool registry and execution for calculator, JSON processing and date/time.
 - Android typed Retrofit/Moshi API client, encrypted bearer-session storage, login/register UI and conversation/tool views.
 - Android unit tests for URL normalization and bearer-token handling.
+- SSE Android parser and message edit/delete/regenerate API integration.
+- Provider registry, AES-GCM credential encryption, provider health/configuration routes and admin UI.
+- PostgreSQL owner-isolated knowledge bases, document chunks and full-text retrieval.
+- Bounded agent registry/execution and integration catalog.
+- Sandbox workspace/execution contract that explicitly blocks live shell execution.
 
 ## In progress
 
@@ -31,14 +36,14 @@
 
 ## Remaining modules
 
-- Android stop/regenerate/edit controls and SSE client consumption.
-- Additional provider/model registry and failover.
-- Agent orchestration.
-- Tool registry and real isolated tool runtime.
+- Android Compose APK build verification and remaining streaming UI hardening.
+- Provider/model failover and live provider health connectivity.
+- Agent tool-calling orchestration and cancellation.
+- Additional tool handlers and isolated worker execution.
 - Functions/workflows and scheduling.
 - Secure Docker/Worker sandbox.
-- RAG knowledge base and embeddings.
-- Admin dashboard and server RBAC.
+- Embeddings/vector-store abstraction and pgvector indexing.
+- Admin dashboard user/tool usage modules beyond provider/RAG foundations.
 - Usage/subscriptions/audit/notifications.
 - GitHub/Railway and external integration adapters.
 - Android Compose UI tests and Room/offline cache if required.
@@ -65,8 +70,8 @@
 ## Verification results
 
 - `npm ci`, dependency audit and TypeScript build pass locally.
-- Migration 001, 002 and 003 apply twice successfully in disposable PostgreSQL verification.
-- Backend suite passes 25 tests, including conversations and real tool execution.
+- Migrations 001-007 apply twice successfully in disposable PostgreSQL verification.
+- Backend suite passes 29 tests, including conversations, message management, tools, RAG, provider encryption, agents and sandbox blocking.
 - OpenAPI 3.1 lint passes for the expanded contract.
 - Android source was updated to typed Retrofit/Moshi, encrypted session storage and two unit tests, but local Gradle resolution of the Android plugin is blocked by unavailable Google Maven/DNS.
 

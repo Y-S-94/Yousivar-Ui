@@ -29,7 +29,7 @@ const baseConfig: AppConfig = {
 let app: FastifyInstance;
 
 before(async () => {
-  for (const file of ['001_auth.sql', '002_conversations.sql', '003_tools.sql']) {
+  for (const file of ['001_auth.sql', '002_conversations.sql', '003_tools.sql', '004_message_management.sql', '005_providers_roles.sql', '006_knowledge_base.sql', '007_agents_sandbox_integrations.sql']) {
     const migration = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
     await testPool.query(migration);
   }
@@ -408,6 +408,211 @@ describe('authentication and authorization', () => {
     assert.equal(detail.statusCode, 200);
     assert.equal(detail.json().messages.length, 2);
     assert.deepEqual(detail.json().messages.map((message: { role: string }) => message.role), ['user', 'assistant']);
+  });
+
+  it('edits and deletes only owned user messages and regenerates owned assistant messages', async () => {
+    const user = await register('message-management@example.test');
+    const bob = await register('message-management-bob@example.test');
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const bobHeaders = { authorization: `Bearer ${bob.accessToken}` };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/conversations',
+      headers,
+      payload: { model: 'test-model' },
+    });
+    const conversationId = created.json().id;
+    await app.close();
+    app = await createApi({
+      ...baseConfig,
+      aiBaseUrl: 'https://provider.example.test/v1',
+      aiApiKey: 'test-provider-key',
+    }, {
+      pool: testPool,
+      logger: false,
+      fetchImpl: async () => new Response(JSON.stringify({
+        id: 'chatcmpl-regenerate',
+        object: 'chat.completion',
+        created: 1_797_965_000,
+        model: 'test-model',
+        choices: [{ index: 0, message: { role: 'assistant', content: 'Regenerated answer.' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 8, completion_tokens: 3, total_tokens: 11 },
+      })),
+    });
+    const sent = await app.inject({
+      method: 'POST',
+      url: `/api/v1/conversations/${conversationId}/messages`,
+      headers,
+      payload: { content: 'Original question.' },
+    });
+    assert.equal(sent.statusCode, 200, sent.body);
+    const detail = await app.inject({ method: 'GET', url: `/api/v1/conversations/${conversationId}`, headers });
+    const messages = detail.json().messages;
+    const userMessage = messages.find((message: { role: string }) => message.role === 'user');
+    const assistantMessage = messages.find((message: { role: string }) => message.role === 'assistant');
+
+    const edited = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/conversations/${conversationId}/messages/${userMessage.id}`,
+      headers,
+      payload: { content: 'Edited question.' },
+    });
+    assert.equal(edited.statusCode, 200, edited.body);
+    assert.equal(edited.json().content, 'Edited question.');
+
+    const forbidden = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/conversations/${conversationId}/messages/${userMessage.id}`,
+      headers: bobHeaders,
+      payload: { content: 'Not allowed.' },
+    });
+    assert.equal(forbidden.statusCode, 404);
+
+    const regenerated = await app.inject({
+      method: 'POST',
+      url: `/api/v1/conversations/${conversationId}/messages/${assistantMessage.id}/regenerate`,
+      headers,
+    });
+    assert.equal(regenerated.statusCode, 200);
+    assert.equal(regenerated.json().content, 'Regenerated answer.');
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/conversations/${conversationId}/messages/${userMessage.id}`,
+      headers,
+    });
+    assert.equal(deleted.statusCode, 204);
+  });
+
+  it('creates, indexes and retrieves owner-isolated knowledge base chunks', async () => {
+    const user = await register('rag@example.test');
+    const bob = await register('rag-bob@example.test');
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const bobHeaders = { authorization: `Bearer ${bob.accessToken}` };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/knowledge-bases',
+      headers,
+      payload: { name: 'PostgreSQL notes', description: 'Database reference' },
+    });
+    assert.equal(created.statusCode, 201);
+    const knowledgeBaseId = created.json().id;
+    const indexed = await app.inject({
+      method: 'POST',
+      url: `/api/v1/knowledge-bases/${knowledgeBaseId}/documents`,
+      headers,
+      payload: {
+        name: 'indexes.txt',
+        mimeType: 'text/plain',
+        content: 'PostgreSQL indexes improve lookup performance. Avoid unnecessary indexes.',
+      },
+    });
+    assert.equal(indexed.statusCode, 201, indexed.body);
+    assert.equal(indexed.json().status, 'indexed');
+    assert.equal(indexed.json().chunkCount, 1);
+    const found = await app.inject({
+      method: 'POST',
+      url: `/api/v1/knowledge-bases/${knowledgeBaseId}/search`,
+      headers,
+      payload: { query: 'PostgreSQL indexes', limit: 5 },
+    });
+    assert.equal(found.statusCode, 200);
+    assert.equal(found.json().results.length, 1);
+    assert.match(found.json().results[0].content, /PostgreSQL indexes/);
+    const forbidden = await app.inject({
+      method: 'POST',
+      url: `/api/v1/knowledge-bases/${knowledgeBaseId}/search`,
+      headers: bobHeaders,
+      payload: { query: 'PostgreSQL' },
+    });
+    assert.equal(forbidden.statusCode, 404);
+  });
+
+  it('creates bounded agents and blocks sandbox execution without an isolated worker', async () => {
+    const user = await register('agent-sandbox@example.test');
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const agent = await app.inject({
+      method: 'POST',
+      url: '/api/v1/agents',
+      headers,
+      payload: { name: 'Research Agent', instructions: 'Be concise and cite sources.', maxIterations: 3 },
+    });
+    assert.equal(agent.statusCode, 201);
+    assert.equal(agent.json().maxIterations, 3);
+    const agentList = await app.inject({ method: 'GET', url: '/api/v1/agents', headers });
+    assert.equal(agentList.statusCode, 200);
+    assert.equal(agentList.json().agents.length, 1);
+
+    const workspace = await app.inject({
+      method: 'POST',
+      url: '/api/v1/sandbox/workspaces',
+      headers,
+      payload: { name: 'isolated-project' },
+    });
+    assert.equal(workspace.statusCode, 201);
+    assert.equal(workspace.json().liveExecution, false);
+    const execution = await app.inject({
+      method: 'POST',
+      url: `/api/v1/sandbox/workspaces/${workspace.json().id}/execute`,
+      headers,
+      payload: { command: 'echo test' },
+    });
+    assert.equal(execution.statusCode, 202);
+    assert.equal(execution.json().status, 'BLOCKED');
+
+    const integrations = await app.inject({ method: 'GET', url: '/api/v1/integrations', headers });
+    assert.equal(integrations.statusCode, 200);
+    assert.ok(integrations.json().integrations.length >= 17);
+    assert.ok(integrations.json().integrations.every((item: { status: string }) => item.status === 'requires_configuration'));
+  });
+
+  it('stores provider credentials encrypted and hides them from administrator responses', async () => {
+    const admin = await register('provider-admin@example.test');
+    await testPool.query("UPDATE app_users SET role = 'administrator' WHERE id = $1", [admin.user.id]);
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { email: 'provider-admin@example.test', password: 'correct horse battery staple!' },
+    });
+    const headers = { authorization: `Bearer ${login.json().accessToken}` };
+    const originalKey = process.env.CREDENTIAL_ENCRYPTION_KEY;
+    process.env.CREDENTIAL_ENCRYPTION_KEY = 'test-credential-key-that-is-not-a-secret';
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/providers',
+        headers,
+        payload: {
+          id: 'openai-test',
+          name: 'OpenAI Test',
+          kind: 'openai-compatible',
+          baseUrl: 'https://provider.example.test/v1',
+          apiKey: 'sk-never-return-this-value',
+          enabled: true,
+        },
+      });
+      assert.equal(created.statusCode, 201, created.body);
+      assert.equal(created.json().credentialConfigured, true);
+      assert.equal(JSON.stringify(created.json()).includes('sk-never-return-this-value'), false);
+      const row = await testPool.query<{ credential_ciphertext: string }>(
+        'SELECT credential_ciphertext FROM app_providers WHERE id = $1',
+        ['openai-test'],
+      );
+      assert.equal(row.rows[0].credential_ciphertext.includes('sk-never-return-this-value'), false);
+      const list = await app.inject({ method: 'GET', url: '/api/v1/admin/providers', headers });
+      assert.equal(list.statusCode, 200);
+      assert.equal(list.json().providers[0].credentialConfigured, true);
+      const health = await app.inject({
+        method: 'POST',
+        url: '/api/v1/admin/providers/openai-test/health',
+        headers,
+      });
+      assert.equal(health.statusCode, 200);
+      assert.equal(health.json().status, 'configured');
+    } finally {
+      if (originalKey === undefined) delete process.env.CREDENTIAL_ENCRYPTION_KEY;
+      else process.env.CREDENTIAL_ENCRYPTION_KEY = originalKey;
+    }
   });
 
   it('registers only real tools and executes bounded calculator and JSON handlers', async () => {

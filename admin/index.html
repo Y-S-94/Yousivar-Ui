@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOUSIVAR Ω Administration</title>
+  <style>
+    :root { color-scheme: dark; --ink:#08090b; --panel:#121417; --text:#d7d8da; --muted:#85888d; --line:#272a2e; }
+    * { box-sizing:border-box; } body { margin:0; font-family:system-ui,sans-serif; background:var(--ink); color:var(--text); }
+    main { min-height:100vh; display:grid; grid-template-columns:220px 1fr; }
+    aside { border-inline-end:1px solid var(--line); padding:24px 16px; } aside strong { display:block; font-size:20px; }
+    section { padding:28px; max-width:1100px; width:100%; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+    .card { border:1px solid var(--line); background:var(--panel); border-radius:14px; padding:16px; }
+    input,select,button { width:100%; padding:10px 12px; margin:6px 0; border:1px solid var(--line); border-radius:8px; background:#0d0f11; color:var(--text); }
+    button { cursor:pointer; background:var(--text); color:var(--ink); font-weight:700; }
+    table { width:100%; border-collapse:collapse; } th,td { text-align:start; padding:10px; border-bottom:1px solid var(--line); }
+    #language { width:auto; } #status { color:#ffb4b4; min-height:24px; }
+    @media(max-width:700px){ main{grid-template-columns:1fr} aside{border-inline-end:0;border-bottom:1px solid var(--line)} }
+  </style>
+</head>
+<body>
+<main>
+  <aside><strong>YOUSIVAR Ω</strong><p>Administration</p></aside>
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h1 id="title">Provider administration</h1>
+      <button id="language" type="button">العربية</button>
+    </div>
+    <p id="status"></p>
+    <div id="login" class="card">
+      <label>API base URL<input id="baseUrl" value="http://localhost:8080"></label>
+      <label>Administrator bearer token<input id="token" type="password"></label>
+      <button id="load">Load administration</button>
+    </div>
+    <div id="app" hidden>
+      <div class="grid">
+        <div class="card"><b id="providerCountLabel">Providers</b><h2 id="providerCount">0</h2></div>
+        <div class="card"><b>Credentials</b><h2 id="credentialCount">0</h2></div>
+        <div class="card"><b>Enabled</b><h2 id="enabledCount">0</h2></div>
+      </div>
+      <h2>Providers</h2>
+      <table><thead><tr><th>Name</th><th>Kind</th><th>Base URL</th><th>Credentials</th><th>Enabled</th></tr></thead><tbody id="rows"></tbody></table>
+      <h2>Configure provider</h2>
+      <div class="card">
+        <input id="providerId" placeholder="Provider ID">
+        <input id="providerName" placeholder="Display name">
+        <select id="providerKind"><option>openai-compatible</option><option>groq</option><option>pollinations</option><option>ollama</option><option>local</option></select>
+        <input id="providerUrl" placeholder="https://provider.example/v1">
+        <input id="providerKey" type="password" placeholder="API key (stored encrypted server-side)">
+        <label><input id="providerEnabled" type="checkbox"> Enabled</label>
+        <button id="save">Save provider</button>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let baseUrl = '';
+  let token = '';
+  let arabic = false;
+  $('load').onclick = async () => {
+    baseUrl = $('baseUrl').value.replace(/\/$/, '');
+    token = $('token').value.trim();
+    await load();
+  };
+  $('language').onclick = () => {
+    arabic = !arabic;
+    document.documentElement.lang = arabic ? 'ar' : 'en';
+    document.documentElement.dir = arabic ? 'rtl' : 'ltr';
+    $('title').textContent = arabic ? 'إدارة مزودي الذكاء' : 'Provider administration';
+    $('language').textContent = arabic ? 'English' : 'العربية';
+  };
+  async function api(path, options={}) {
+    const response = await fetch(baseUrl + path, {...options, headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json',...(options.headers||{})}});
+    const text = await response.text();
+    let body = text ? JSON.parse(text) : null;
+    if (!response.ok) throw new Error(body?.error || 'Request failed');
+    return body;
+  }
+  async function load() {
+    try {
+      const data = await api('/api/v1/admin/providers');
+      $('login').hidden = true; $('app').hidden = false; $('status').textContent = '';
+      $('providerCount').textContent = data.providers.length;
+      $('credentialCount').textContent = data.providers.filter(p=>p.credentialConfigured).length;
+      $('enabledCount').textContent = data.providers.filter(p=>p.enabled).length;
+      $('rows').innerHTML = data.providers.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.kind)}</td><td>${esc(p.baseUrl)}</td><td>${p.credentialConfigured?'Configured':'Missing'}</td><td>${p.enabled?'Yes':'No'}</td></tr>`).join('');
+    } catch(error) { $('status').textContent = error.message; }
+  }
+  $('save').onclick = async () => {
+    try {
+      await api('/api/v1/admin/providers',{method:'POST',body:JSON.stringify({
+        id:$('providerId').value.trim(), name:$('providerName').value.trim(),
+        kind:$('providerKind').value, baseUrl:$('providerUrl').value.trim(),
+        apiKey:$('providerKey').value.trim()||undefined, enabled:$('providerEnabled').checked
+      })});
+      $('providerKey').value='';
+      await load();
+    } catch(error) { $('status').textContent = error.message; }
+  };
+  function esc(value){ const span=document.createElement('span'); span.textContent=value||''; return span.innerHTML; }
+</script>
+</body>
+</html>
