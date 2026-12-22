@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-22
 **Branch:** `main`
-**Latest implementation commit:** Not yet committed
+**Latest implementation commit:** `7a994a945e2ca308bfd62b46e8325b0624f03ff8`
 
 ## Completed modules
 
@@ -43,6 +43,8 @@
 - GitHub/Railway and external integration adapters.
 - Android Compose UI tests and Room/offline cache if required.
 - Remote GitHub Actions verification and approval policy resolution.
+- Android SSE consumption and additional UI controls.
+- Provider registry, agents, RAG, admin and external integrations.
 
 ## Known defects
 - Android SSE consumption, edit/regenerate/delete controls are not implemented in Compose yet.
