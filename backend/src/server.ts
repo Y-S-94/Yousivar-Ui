@@ -35,6 +35,10 @@ const errorCodeSchema = z.enum([
   'https_required',
   'service_unavailable',
   'not_found',
+  'conversation_not_found',
+  'tool_not_found',
+  'invalid_tool_input',
+  'tool_execution_failed',
   'internal_error',
 ]);
 const errorSchema = z.object({ error: errorCodeSchema }).strict();
@@ -51,6 +55,20 @@ const chatRequestSchema = z.object({
     role: z.enum(['system', 'user', 'assistant']),
     content: z.string().min(1).max(30_000),
   }).strict()).min(1).max(80),
+}).strict();
+const conversationCreateSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  model: z.string().trim().min(1).max(120).nullable().optional(),
+  systemPrompt: z.string().trim().max(30_000).nullable().optional(),
+}).strict();
+const conversationUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  model: z.string().trim().min(1).max(120).nullable().optional(),
+  systemPrompt: z.string().trim().max(30_000).nullable().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0);
+const conversationMessageCreateSchema = z.object({
+  content: z.string().min(1).max(30_000),
+  model: z.string().trim().min(1).max(120).optional(),
 }).strict();
 const providerResponseSchema = z.object({
   id: z.string().min(1).max(200),
@@ -124,6 +142,54 @@ async function readProviderJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks)));
 }
 
+function calculateExpression(expression: string): number {
+  let index = 0;
+  const skip = () => {
+    while (/\s/.test(expression[index] ?? '') ) index++;
+  };
+  const number = (): number => {
+    skip();
+    const start = index;
+    if (expression[index] === '+') index++;
+    else if (expression[index] === '-') index++;
+    while (/[0-9.]/.test(expression[index] ?? '') ) index++;
+    if (start === index) throw new Error('Invalid number');
+    const value = Number(expression.slice(start, index));
+    if (!Number.isFinite(value)) throw new Error('Invalid number');
+    return value;
+  };
+  const term = (): number => {
+    let value = number();
+    while (true) {
+      skip();
+      const operator = expression[index];
+      if (operator === '*' || operator === '/') {
+        index++;
+        const right = number();
+        value = operator === '*' ? value * right : value / right;
+        if (!Number.isFinite(value)) throw new Error('Invalid result');
+      } else return value;
+    }
+  };
+  const sum = (): number => {
+    let value = term();
+    while (true) {
+      skip();
+      const operator = expression[index];
+      if (operator === '+' || operator === '-') {
+        index++;
+        const right = term();
+        value = operator === '+' ? value + right : value - right;
+        if (!Number.isFinite(value)) throw new Error('Invalid result');
+      } else return value;
+    }
+  };
+  const result = sum();
+  skip();
+  if (index !== expression.length) throw new Error('Unexpected expression content');
+  return result;
+}
+
 export async function createApi(config: AppConfig, options: CreateApiOptions = {}): Promise<FastifyInstance> {
   const ownsPool = !options.pool;
   const pool = options.pool ?? new Pool({ connectionString: config.databaseUrl });
@@ -131,6 +197,33 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
   if (options.logger !== undefined) serverOptions.logger = options.logger;
   const app = Fastify(serverOptions);
   const providerFetch = options.fetchImpl ?? fetch;
+
+  await pool.query(
+    `INSERT INTO app_tools (id, name, description, category, version, input_schema, output_schema, permission, timeout_ms)
+     VALUES
+       ('calculator', 'Calculator', 'Evaluate a bounded arithmetic expression.', 'Information', '1.0.0',
+        '{"type":"object","required":["expression"],"properties":{"expression":{"type":"string","maxLength":200}},"additionalProperties":false}'::jsonb,
+        '{"type":"object","required":["result"],"properties":{"result":{"type":"number"}},"additionalProperties":false}'::jsonb,
+        'execute', 1000),
+       ('json-processing', 'JSON Processing', 'Validate, minify or pretty-print JSON.', 'Information', '1.0.0',
+        '{"type":"object","required":["text","operation"],"properties":{"text":{"type":"string","maxLength":100000},"operation":{"type":"string","enum":["validate","minify","pretty"]}},"additionalProperties":false}'::jsonb,
+        '{"type":"object","required":["valid"],"properties":{"valid":{"type":"boolean"},"text":{"type":"string"}},"additionalProperties":false}'::jsonb,
+        'execute', 1000),
+       ('date-time', 'Date and Time', 'Get the current UTC date and time or format an ISO timestamp.', 'Information', '1.0.0',
+        '{"type":"object","properties":{"timestamp":{"type":"string","format":"date-time"}},"additionalProperties":false}'::jsonb,
+        '{"type":"object","required":["iso","unixSeconds"],"properties":{"iso":{"type":"string"},"unixSeconds":{"type":"integer"}},"additionalProperties":false}'::jsonb,
+        'execute', 1000)
+     ON CONFLICT (id) DO UPDATE SET
+       name = EXCLUDED.name,
+       description = EXCLUDED.description,
+       category = EXCLUDED.category,
+       version = EXCLUDED.version,
+       input_schema = EXCLUDED.input_schema,
+       output_schema = EXCLUDED.output_schema,
+       permission = EXCLUDED.permission,
+       timeout_ms = EXCLUDED.timeout_ms,
+       enabled = true`,
+  );
 
   app.decorateRequest('auth', null);
   if (ownsPool) app.addHook('onClose', async () => pool.end());
@@ -146,7 +239,7 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
 
   await app.register(cors, {
     origin: config.corsOrigins.length > 0 ? config.corsOrigins : false,
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['authorization', 'content-type'],
     credentials: false,
     strictPreflight: true,
@@ -196,6 +289,123 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
     } catch (error) {
       app.log.error({ event: 'database.readiness_failed' }, 'Readiness check failed');
       return sendError(reply, 503, 'service_unavailable');
+    }
+  });
+
+  app.get('/api/v1/tools', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const result = await pool.query(
+      `SELECT id, name, description, category, version, input_schema, output_schema, permission, timeout_ms, enabled
+         FROM app_tools
+        WHERE enabled = true
+        ORDER BY category, name`,
+    );
+    return reply.send({
+      tools: result.rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        category: row.category,
+        version: row.version,
+        inputSchema: row.input_schema,
+        outputSchema: row.output_schema,
+        permission: row.permission,
+        timeoutMs: row.timeout_ms,
+        enabled: row.enabled,
+      })),
+    });
+  });
+
+  app.get<{ Params: { toolId: string } }>('/api/v1/tools/:toolId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const result = await pool.query(
+      `SELECT id, name, description, category, version, input_schema, output_schema, permission, timeout_ms, enabled
+         FROM app_tools WHERE id = $1 AND enabled = true`,
+      [request.params.toolId],
+    );
+    if (!result.rows[0]) return sendError(reply, 404, 'tool_not_found');
+    const row = result.rows[0];
+    return reply.send({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      category: row.category,
+      version: row.version,
+      inputSchema: row.input_schema,
+      outputSchema: row.output_schema,
+      permission: row.permission,
+      timeoutMs: row.timeout_ms,
+      enabled: row.enabled,
+    });
+  });
+
+  app.post<{ Params: { toolId: string } }>('/api/v1/tools/:toolId/execute', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const tool = await pool.query<{ id: string; timeout_ms: number }>(
+      'SELECT id, timeout_ms FROM app_tools WHERE id = $1 AND enabled = true',
+      [request.params.toolId],
+    );
+    if (!tool.rows[0]) return sendError(reply, 404, 'tool_not_found');
+    const inserted = await pool.query<{ id: string }>(
+      `INSERT INTO app_tool_executions (tool_id, user_id, status, input)
+       VALUES ($1, $2, 'running', $3) RETURNING id`,
+      [tool.rows[0].id, request.auth.userId, JSON.stringify(request.body ?? {})],
+    );
+    const executionId = inserted.rows[0].id;
+    try {
+      let output: unknown;
+      if (tool.rows[0].id === 'calculator') {
+        const parsed = z.object({ expression: z.string().trim().min(1).max(200) }).strict().safeParse(request.body);
+        if (!parsed.success) throw new Error('invalid_tool_input');
+        try {
+          output = { result: calculateExpression(parsed.data.expression) };
+        } catch {
+          throw new Error('invalid_tool_input');
+        }
+      } else if (tool.rows[0].id === 'json-processing') {
+        const parsed = z.object({
+          text: z.string().max(100_000),
+          operation: z.enum(['validate', 'minify', 'pretty']),
+        }).strict().safeParse(request.body);
+        if (!parsed.success) throw new Error('invalid_tool_input');
+        let value: unknown;
+        try {
+          value = JSON.parse(parsed.data.text);
+        } catch {
+          if (parsed.data.operation === 'validate') output = { valid: false };
+          else throw new Error('invalid_tool_input');
+        }
+        if (output === undefined) {
+          if (parsed.data.operation === 'validate') output = { valid: true };
+          if (parsed.data.operation === 'minify') output = { valid: true, text: JSON.stringify(value) };
+          if (parsed.data.operation === 'pretty') output = { valid: true, text: JSON.stringify(value, null, 2) };
+        }
+      } else if (tool.rows[0].id === 'date-time') {
+        const parsed = z.object({ timestamp: z.string().datetime().optional() }).strict().safeParse(request.body);
+        if (!parsed.success) throw new Error('invalid_tool_input');
+        const date = parsed.data.timestamp ? new Date(parsed.data.timestamp) : new Date();
+        if (Number.isNaN(date.getTime())) throw new Error('invalid_tool_input');
+        output = { iso: date.toISOString(), unixSeconds: Math.floor(date.getTime() / 1000) };
+      } else {
+        throw new Error('tool_execution_failed');
+      }
+      await pool.query(
+        `UPDATE app_tool_executions
+            SET status = 'succeeded', output = $2, completed_at = now()
+          WHERE id = $1`,
+        [executionId, JSON.stringify(output)],
+      );
+      return reply.send({ executionId, status: 'succeeded', output });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'tool_execution_failed';
+      const isInvalidInput = message === 'invalid_tool_input';
+      await pool.query(
+        `UPDATE app_tool_executions
+            SET status = 'failed', error = $2, completed_at = now()
+          WHERE id = $1`,
+        [executionId, isInvalidInput ? 'Invalid tool input' : 'Tool execution failed'],
+      );
+      return sendError(reply, isInvalidInput ? 400 : 500, isInvalidInput ? 'invalid_tool_input' : 'tool_execution_failed');
     }
   });
 
@@ -301,6 +511,397 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
     );
     if (!result.rows[0]) return sendError(reply, 404, 'not_found');
     return reply.send(userSchema.parse(result.rows[0]));
+  });
+
+  app.post('/api/v1/conversations', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const parsed = conversationCreateSchema.safeParse(request.body);
+    if (!parsed.success) return sendError(reply, 400, 'invalid_request');
+    const title = parsed.data.title ?? 'New conversation';
+    const result = await pool.query(
+      `INSERT INTO app_conversations (user_id, title, model, system_prompt)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, title, model, system_prompt, created_at, updated_at`,
+      [request.auth.userId, title, parsed.data.model ?? null, parsed.data.systemPrompt ?? null],
+    );
+    const row = result.rows[0];
+    return reply.code(201).send({
+      id: row.id,
+      title: row.title,
+      model: row.model,
+      systemPrompt: row.system_prompt,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    });
+  });
+
+  app.get<{ Querystring: { search?: string; limit?: string; cursor?: string } }>('/api/v1/conversations', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const query = z.object({
+      search: z.string().trim().max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      cursor: z.string().datetime().optional(),
+    }).safeParse(request.query);
+    if (!query.success) return sendError(reply, 400, 'invalid_request');
+    const limit = query.data.limit ?? 30;
+    const search = query.data.search;
+    const cursor = query.data.cursor ? new Date(query.data.cursor) : null;
+    const result = await pool.query(
+      `SELECT c.id, c.title, c.model, c.system_prompt, c.created_at, c.updated_at
+         FROM app_conversations c
+        WHERE c.user_id = $1
+          AND ($2::text IS NULL OR c.title ILIKE '%' || $2 || '%' OR EXISTS (
+            SELECT 1 FROM app_messages m
+             WHERE m.conversation_id = c.id AND m.user_id = c.user_id
+               AND m.content ILIKE '%' || $2 || '%'))
+          AND ($3::timestamptz IS NULL OR c.updated_at < $3)
+        ORDER BY c.updated_at DESC, c.id DESC
+        LIMIT $4`,
+      [request.auth.userId, search ?? null, cursor, limit],
+    );
+    return reply.send({
+      conversations: result.rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        model: row.model,
+        systemPrompt: row.system_prompt,
+        createdAt: row.created_at.toISOString(),
+        updatedAt: row.updated_at.toISOString(),
+      })),
+    });
+  });
+
+  app.get<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const parsed = z.object({ conversationId: z.string().uuid() }).safeParse(request.params);
+    if (!parsed.success) return sendError(reply, 400, 'invalid_request');
+    const conversation = await pool.query(
+      `SELECT id, title, model, system_prompt, created_at, updated_at
+         FROM app_conversations
+        WHERE id = $1 AND user_id = $2`,
+      [parsed.data.conversationId, request.auth.userId],
+    );
+    if (!conversation.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    const messages = await pool.query(
+      `SELECT id, role, content, model, prompt_tokens, completion_tokens, total_tokens, created_at
+         FROM app_messages
+        WHERE conversation_id = $1 AND user_id = $2
+        ORDER BY created_at ASC, id ASC`,
+      [parsed.data.conversationId, request.auth.userId],
+    );
+    const row = conversation.rows[0];
+    return reply.send({
+      id: row.id,
+      title: row.title,
+      model: row.model,
+      systemPrompt: row.system_prompt,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+      messages: messages.rows.map((message) => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        model: message.model,
+        usage: message.prompt_tokens == null ? null : {
+          promptTokens: message.prompt_tokens,
+          completionTokens: message.completion_tokens,
+          totalTokens: message.total_tokens,
+        },
+        createdAt: message.created_at.toISOString(),
+      })),
+    });
+  });
+
+  app.patch<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ conversationId: z.string().uuid() }).safeParse(request.params);
+    const body = conversationUpdateSchema.safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    if (body.data.title !== undefined) { fields.push(`title = $${fields.length + 3}`); values.push(body.data.title); }
+    if (body.data.model !== undefined) { fields.push(`model = $${fields.length + 3}`); values.push(body.data.model); }
+    if (body.data.systemPrompt !== undefined) { fields.push(`system_prompt = $${fields.length + 3}`); values.push(body.data.systemPrompt); }
+    fields.push(`updated_at = now()`);
+    const result = await pool.query(
+      `UPDATE app_conversations SET ${fields.join(', ')}
+       WHERE id = $1 AND user_id = $2
+       RETURNING id, title, model, system_prompt, created_at, updated_at`,
+      [params.data.conversationId, request.auth.userId, ...values],
+    );
+    if (!result.rows[0]) return sendError(reply, 404, 'conversation_not_found');
+    const row = result.rows[0];
+    return reply.send({
+      id: row.id,
+      title: row.title,
+      model: row.model,
+      systemPrompt: row.system_prompt,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    });
+  });
+
+  app.delete<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ conversationId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return sendError(reply, 400, 'invalid_request');
+    const result = await pool.query(
+      'DELETE FROM app_conversations WHERE id = $1 AND user_id = $2',
+      [params.data.conversationId, request.auth.userId],
+    );
+    if (result.rowCount === 0) return sendError(reply, 404, 'conversation_not_found');
+    return reply.code(204).send();
+  });
+
+  app.post<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId/messages', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ conversationId: z.string().uuid() }).safeParse(request.params);
+    const body = conversationMessageCreateSchema.safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+
+    const conversationResult = await pool.query(
+      `SELECT id, title, model, system_prompt
+         FROM app_conversations
+        WHERE id = $1 AND user_id = $2`,
+      [params.data.conversationId, request.auth.userId],
+    );
+    const conversation = conversationResult.rows[0];
+    if (!conversation) return sendError(reply, 404, 'conversation_not_found');
+    if (!config.aiBaseUrl || !config.aiApiKey) return sendError(reply, 503, 'provider_not_configured');
+
+    const model = body.data.model ?? conversation.model ?? 'default';
+    const history = await pool.query<{ role: 'system' | 'user' | 'assistant'; content: string }>(
+      `SELECT role, content
+         FROM app_messages
+        WHERE conversation_id = $1 AND user_id = $2
+        ORDER BY created_at ASC, id ASC
+        LIMIT 80`,
+      [conversation.id, request.auth.userId],
+    );
+    const messages = [
+      ...(conversation.system_prompt ? [{ role: 'system' as const, content: conversation.system_prompt }] : []),
+      ...history.rows,
+      { role: 'user' as const, content: body.data.content },
+    ];
+
+    const client = await pool.connect();
+    let userMessageId: string;
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO app_messages (conversation_id, user_id, role, content, model)
+         VALUES ($1, $2, 'user', $3, $4) RETURNING id`,
+        [conversation.id, request.auth.userId, body.data.content, model],
+      );
+      userMessageId = inserted.rows[0].id;
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    let response: Response;
+    try {
+      response = await providerFetch(`${config.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${config.aiApiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model, messages, stream: false }),
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch (error) {
+      request.log.warn({ event: 'conversation.provider.failed', requestId: request.id }, 'Conversation provider request failed');
+      return sendError(reply, 502, 'provider_unavailable');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      return sendError(reply, 502, 'provider_error');
+    }
+    let payload: unknown;
+    try {
+      payload = await readProviderJson(response);
+    } catch {
+      return sendError(reply, 502, 'invalid_provider_response');
+    }
+    const output = providerResponseSchema.safeParse(payload);
+    if (!output.success) return sendError(reply, 502, 'invalid_provider_response');
+    const completion = output.data;
+    const assistantContent = completion.choices[0]?.message.content ?? completion.choices[0]?.message.refusal ?? '';
+    if (!assistantContent) return sendError(reply, 502, 'invalid_provider_response');
+
+    const usage = completion.usage;
+    const assistant = await pool.query(
+      `INSERT INTO app_messages
+         (conversation_id, user_id, role, content, model, prompt_tokens, completion_tokens, total_tokens)
+       VALUES ($1, $2, 'assistant', $3, $4, $5, $6, $7)
+       RETURNING id, created_at`,
+      [
+        conversation.id,
+        request.auth.userId,
+        assistantContent,
+        completion.model,
+        usage?.prompt_tokens ?? null,
+        usage?.completion_tokens ?? null,
+        usage?.total_tokens ?? null,
+      ],
+    );
+    await pool.query(
+      `UPDATE app_conversations
+          SET model = COALESCE($2, model),
+              title = CASE WHEN title = 'New conversation' THEN LEFT($3, 200) ELSE title END,
+              updated_at = now()
+        WHERE id = $1 AND user_id = $4`,
+      [conversation.id, body.data.model ?? null, body.data.content, request.auth.userId],
+    );
+
+    return reply.send({
+      conversationId: conversation.id,
+      userMessage: {
+        id: userMessageId,
+        role: 'user',
+        content: body.data.content,
+        model,
+        createdAt: new Date().toISOString(),
+      },
+      assistantMessage: {
+        id: assistant.rows[0].id,
+        role: 'assistant',
+        content: assistantContent,
+        model: completion.model,
+        usage: usage ? {
+          promptTokens: usage.prompt_tokens,
+          completionTokens: usage.completion_tokens,
+          totalTokens: usage.total_tokens,
+        } : null,
+        createdAt: assistant.rows[0].created_at.toISOString(),
+      },
+    });
+  });
+
+  app.post<{ Params: { conversationId: string } }>('/api/v1/conversations/:conversationId/messages/stream', { preHandler: authenticate }, async (request, reply) => {
+    if (!request.auth) return sendError(reply, 401, 'unauthorized');
+    const params = z.object({ conversationId: z.string().uuid() }).safeParse(request.params);
+    const body = conversationMessageCreateSchema.safeParse(request.body);
+    if (!params.success || !body.success) return sendError(reply, 400, 'invalid_request');
+    const conversationResult = await pool.query(
+      `SELECT id, title, model, system_prompt
+         FROM app_conversations
+        WHERE id = $1 AND user_id = $2`,
+      [params.data.conversationId, request.auth.userId],
+    );
+    const conversation = conversationResult.rows[0];
+    if (!conversation) return sendError(reply, 404, 'conversation_not_found');
+    if (!config.aiBaseUrl || !config.aiApiKey) return sendError(reply, 503, 'provider_not_configured');
+
+    const model = body.data.model ?? conversation.model ?? 'default';
+    const history = await pool.query<{ role: 'system' | 'user' | 'assistant'; content: string }>(
+      `SELECT role, content
+         FROM app_messages
+        WHERE conversation_id = $1 AND user_id = $2
+        ORDER BY created_at ASC, id ASC
+        LIMIT 80`,
+      [conversation.id, request.auth.userId],
+    );
+    const messages = [
+      ...(conversation.system_prompt ? [{ role: 'system' as const, content: conversation.system_prompt }] : []),
+      ...history.rows,
+      { role: 'user' as const, content: body.data.content },
+    ];
+
+    await pool.query(
+      `INSERT INTO app_messages (conversation_id, user_id, role, content, model)
+       VALUES ($1, $2, 'user', $3, $4)`,
+      [conversation.id, request.auth.userId, body.data.content, model],
+    );
+
+    let response: Response;
+    try {
+      response = await providerFetch(`${config.aiBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${config.aiApiKey}`,
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+        },
+        body: JSON.stringify({ model, messages, stream: true }),
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch {
+      return sendError(reply, 502, 'provider_unavailable');
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      return sendError(reply, 502, 'provider_error');
+    }
+    if (!response.body) return sendError(reply, 502, 'invalid_provider_response');
+
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-request-id': request.id,
+    });
+
+    let assistantText = '';
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const abort = () => {
+      void reader.cancel();
+    };
+    request.raw.once('close', abort);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue;
+          const data = line.slice(5).trim();
+          if (!data || data === '[DONE]') continue;
+          try {
+            const chunk = JSON.parse(data) as {
+              choices?: Array<{ delta?: { content?: string } }>;
+              model?: string;
+              usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+            };
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) {
+              assistantText += delta;
+              reply.raw.write(`data: ${JSON.stringify({ type: 'delta', content: delta })}\n\n`);
+            }
+          } catch {
+            continue;
+          }
+        }
+      }
+      if (assistantText) {
+        await pool.query(
+          `INSERT INTO app_messages (conversation_id, user_id, role, content, model)
+           VALUES ($1, $2, 'assistant', $3, $4)`,
+          [conversation.id, request.auth.userId, assistantText, model],
+        );
+        await pool.query(
+          `UPDATE app_conversations
+              SET model = COALESCE($2, model),
+                  title = CASE WHEN title = 'New conversation' THEN LEFT($3, 200) ELSE title END,
+                  updated_at = now()
+            WHERE id = $1 AND user_id = $4`,
+          [conversation.id, body.data.model ?? null, body.data.content, request.auth.userId],
+        );
+      }
+      reply.raw.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`);
+    } catch {
+      reply.raw.write(`data: ${JSON.stringify({ type: 'error', error: 'provider_unavailable' })}\n\n`);
+    } finally {
+      request.raw.off('close', abort);
+      reader.releaseLock();
+      reply.raw.end();
+    }
   });
 
   app.post('/api/v1/ai/chat', { preHandler: authenticate }, async (request, reply) => {

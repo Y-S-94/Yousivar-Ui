@@ -17,9 +17,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val Ink = Color(0xFF08090B)
 private val Panel = Color(0xFF121417)
@@ -34,31 +39,83 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Destination { Home, Chat, Tools, Settings }
-private data class Message(val text: String, val fromUser: Boolean)
+private enum class Destination { Home, Chat, History, Tools, Settings }
 
-@Composable private fun YousivarApp() {
+@Composable
+private fun YousivarApp(viewModel: YousivarViewModel = viewModel()) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("yousivar_preferences", 0) }
     var page by remember { mutableStateOf(Destination.Home) }
-    var dark by remember { mutableStateOf(true) }
-    var arabic by remember { mutableStateOf(false) }
-    val messages = remember { mutableStateListOf<Message>() }
-    MaterialTheme(colorScheme = darkColorScheme(primary = Silver, onPrimary = Ink, background = Ink, surface = Panel, onSurface = Silver, secondary = Color(0xFFB8BBC0), outline = Line)) {
-        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
-            Scaffold(containerColor = Ink, bottomBar = {
-                NavigationBar(containerColor = Panel) {
-                    Destination.entries.forEach { item ->
-                        NavigationBarItem(selected = page == item, onClick = { page = item },
-                            icon = { Icon(when (item) { Destination.Home -> Icons.Outlined.Home; Destination.Chat -> Icons.Outlined.ChatBubbleOutline; Destination.Tools -> Icons.Outlined.AutoAwesome; Destination.Settings -> Icons.Outlined.Settings }, null) },
-                            label = { Text(label(item, arabic), fontSize = 10.sp) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Ink, indicatorColor = Silver, selectedTextColor = Silver, unselectedTextColor = Muted))
-                    }
-                }
-            }) { pad ->
-                Box(Modifier.fillMaxSize().background(Ink).padding(pad)) {
-                    when (page) {
-                        Destination.Home -> HomeScreen(arabic, onChat = { page = Destination.Chat }, onTools = { page = Destination.Tools })
-                        Destination.Chat -> ChatScreen(messages, arabic)
-                        Destination.Tools -> ToolsScreen(arabic)
-                        Destination.Settings -> SettingsScreen(dark, { dark = it }, arabic, { arabic = it })
+    var dark by remember { mutableStateOf(preferences.getBoolean("dark", true)) }
+    var arabic by remember { mutableStateOf(preferences.getBoolean("arabic", false)) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    MaterialTheme(
+        colorScheme = if (dark) darkColorScheme(
+            primary = Silver, onPrimary = Ink, background = Ink, surface = Panel,
+            onSurface = Silver, secondary = Color(0xFFB8BBC0), outline = Line,
+        ) else lightColorScheme(
+            primary = Ink, onPrimary = Silver, background = Color(0xFFF5F5F5),
+            surface = Color.White, onSurface = Ink, secondary = Color(0xFF5E6268),
+            outline = Color(0xFFD7D7D7),
+        ),
+    ) {
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        ) {
+            if (!state.authenticated) {
+                AuthScreen(viewModel, arabic)
+            } else {
+                Scaffold(
+                    containerColor = if (dark) Ink else Color(0xFFF5F5F5),
+                    bottomBar = {
+                        NavigationBar(containerColor = if (dark) Panel else Color.White) {
+                            Destination.entries.forEach { item ->
+                                NavigationBarItem(
+                                    selected = page == item,
+                                    onClick = { page = item },
+                                    icon = {
+                                        Icon(when (item) {
+                                            Destination.Home -> Icons.Outlined.Home
+                                            Destination.Chat -> Icons.Outlined.ChatBubbleOutline
+                                            Destination.History -> Icons.Outlined.History
+                                            Destination.Tools -> Icons.Outlined.AutoAwesome
+                                            Destination.Settings -> Icons.Outlined.Settings
+                                        }, null)
+                                    },
+                                    label = { Text(label(item, arabic), fontSize = 9.sp) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = if (dark) Ink else Silver,
+                                        indicatorColor = if (dark) Silver else Ink,
+                                        selectedTextColor = if (dark) Silver else Ink,
+                                        unselectedTextColor = Muted,
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        when (page) {
+                            Destination.Home -> HomeScreen(arabic, { page = Destination.Chat }, { page = Destination.Tools })
+                            Destination.Chat -> ChatScreen(viewModel, arabic)
+                            Destination.History -> HistoryScreen(viewModel, arabic)
+                            Destination.Tools -> ToolsScreen(viewModel, arabic)
+                            Destination.Settings -> SettingsScreen(
+                                dark = dark,
+                                setDark = {
+                                    dark = it
+                                    preferences.edit().putBoolean("dark", it).apply()
+                                },
+                                arabic = arabic,
+                                setArabic = {
+                                    arabic = it
+                                    preferences.edit().putBoolean("arabic", it).apply()
+                                },
+                                viewModel = viewModel,
+                            )
+                        }
                     }
                 }
             }
@@ -66,96 +123,267 @@ private data class Message(val text: String, val fromUser: Boolean)
     }
 }
 
-@Composable private fun BrandHeader() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(42.dp).background(Silver, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Text("Ω", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-        Column { Text("YOUSIVAR–Ω", color = Silver, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp); Text("THE INTELLIGENT AI ECOSYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp) }
-    }
-}
-
-@Composable private fun HomeScreen(ar: Boolean, onChat: () -> Unit, onTools: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
-        Spacer(Modifier.height(20.dp)); BrandHeader(); Spacer(Modifier.height(34.dp))
-        Text(if (ar) "مرحباً بك" else "A new perspective", color = Silver, fontSize = 30.sp, fontWeight = FontWeight.Light)
-        Text(if (ar) "على الذكاء." else "on intelligence.", color = Silver, fontSize = 30.sp, fontWeight = FontWeight.Light)
-        Spacer(Modifier.height(10.dp)); Text(if (ar) "مساحة واحدة لأفكارك وأدواتك الذكية." else "One considered space for your ideas and intelligent tools.", color = Muted, fontSize = 14.sp)
+@Composable
+private fun AuthScreen(viewModel: YousivarViewModel, arabic: Boolean) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var register by remember { mutableStateOf(false) }
+    var baseUrl by remember { mutableStateOf("http://10.0.2.2:8080/") }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    Column(
+        Modifier.fillMaxSize().background(Ink).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("Ω", color = Silver, fontSize = 56.sp, fontWeight = FontWeight.Bold)
+        Text("YOUSIVAR–Ω", color = Silver, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(28.dp))
-        Card(Modifier.fillMaxWidth().clickable(onClick = onChat), colors = CardDefaults.cardColors(containerColor = Silver), shape = RoundedCornerShape(18.dp)) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(if(ar) "محادثة جديدة" else "Begin a conversation", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold); Spacer(Modifier.height(5.dp)); Text(if(ar) "اسأل، اكتب، استكشف" else "Ask, create, explore", color = Color.DarkGray, fontSize = 12.sp) }
-                Icon(Icons.Outlined.ArrowForward, null, tint = Ink)
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true)
+        if (state.error != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(state.error ?: "", color = Color(0xFFFFB4B4), fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = {
+                viewModel.setBaseUrl(baseUrl)
+                if (register) viewModel.register(email, password) else viewModel.login(email, password)
+            },
+            enabled = !state.loading && email.isNotBlank() && password.length >= (if (register) 12 else 1),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (register) "Create account" else "Sign in")
+        }
+        TextButton(onClick = { register = !register }) {
+            Text(if (register) "Already have an account" else "Create a new account")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            baseUrl,
+            { baseUrl = it },
+            Modifier.fillMaxWidth(),
+            label = { Text("Backend URL") },
+            singleLine = true,
+        )
+    }
+}
+
+@Composable
+private fun BrandHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(42.dp).background(Silver, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Text("Ω", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
+        Column {
+            Text("YOUSIVAR–Ω", color = Silver, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+            Text("THE INTELLIGENT AI ECOSYSTEM", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(arabic: Boolean, onChat: () -> Unit, onTools: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+        item {
+            Spacer(Modifier.height(20.dp)); BrandHeader(); Spacer(Modifier.height(34.dp))
+            Text(if (arabic) "مرحباً بك" else "A new perspective", color = Silver, fontSize = 30.sp, fontWeight = FontWeight.Light)
+            Text(if (arabic) "على الذكاء." else "on intelligence.", color = Silver, fontSize = 30.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(28.dp))
+            Card(Modifier.fillMaxWidth().clickable(onClick = onChat), colors = CardDefaults.cardColors(containerColor = Silver), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (arabic) "محادثة جديدة" else "Begin a conversation", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (arabic) "اسأل، اكتب، استكشف" else "Ask, create, explore", color = Color.DarkGray, fontSize = 12.sp)
+                    }
+                    Icon(Icons.Outlined.ArrowForward, null, tint = Ink)
+                }
             }
-        }
-        Spacer(Modifier.height(30.dp)); SectionTitle(if(ar) "استكشف المنظومة" else "Explore the ecosystem")
-        Spacer(Modifier.height(12.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FeatureCard("✦", if(ar) "مساعد ذكي" else "AI assistant", if(ar) "حواراتك وأفكارك" else "Your ideas, in dialogue", Modifier.weight(1f), onChat)
-            FeatureCard("◈", if(ar) "متجر الأدوات" else "Tools store", if(ar) "أدوات لكل مهمة" else "Purpose-built tools", Modifier.weight(1f), onTools)
-        }
-        Spacer(Modifier.height(28.dp)); SectionTitle(if(ar) "مصممة لتنجز" else "Designed to help you")
-        Spacer(Modifier.height(12.dp))
-        listOf("✎" to (if(ar) "كتابة وصياغة" else "Writing & expression"), "⌘" to (if(ar) "برمجة وبحث" else "Code & research"), "◇" to (if(ar) "مستندات ومعرفة" else "Documents & knowledge")).forEach { (icon, title) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { Text(icon, color = Silver, fontSize = 19.sp, modifier = Modifier.width(42.dp)); Text(title, color = Silver, fontSize = 14.sp); Spacer(Modifier.weight(1f)); Icon(Icons.Outlined.ChevronRight, null, tint = Muted) }
-        }
-    }
-}
-
-@Composable private fun SectionTitle(text: String) { Text(text.uppercase(), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp) }
-@Composable private fun FeatureCard(icon: String, title: String, sub: String, modifier: Modifier, click: () -> Unit) {
-    Card(modifier.clickable(onClick = click), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.padding(16.dp)) { Text(icon, color = Silver, fontSize = 22.sp); Spacer(Modifier.height(24.dp)); Text(title, color = Silver, fontSize = 14.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.height(4.dp)); Text(sub, color = Muted, fontSize = 10.sp) }
-    }
-}
-
-@Composable private fun ChatScreen(messages: MutableList<Message>, ar: Boolean) {
-    var draft by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        BrandHeader(); Spacer(Modifier.height(18.dp)); Text(if(ar) "محادثة جديدة" else "New conversation", color = Silver, fontSize = 21.sp)
-        Text(if(ar) "الموفر: غير متصل" else "Provider: not configured", color = Muted, fontSize = 11.sp); Spacer(Modifier.height(18.dp))
-        if (messages.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Ω", color = Silver, fontSize = 44.sp); Text(if(ar) "ابدأ بسؤال أو فكرة" else "Start with a question or an idea", color = Muted, fontSize = 14.sp) } }
-        else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { items(messages) { m -> Text(m.text, Modifier.fillMaxWidth().background(if(m.fromUser) Color(0xFF25282C) else Panel, RoundedCornerShape(14.dp)).padding(14.dp), color = Silver) } }
-        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f), textStyle = androidx.compose.ui.text.TextStyle(color = Silver, fontSize = 14.sp), decorationBox = { inner -> Box { if(draft.isEmpty()) Text(if(ar) "اكتب رسالتك…" else "Write your message…", color = Muted); inner() } })
-            IconButton(onClick = { if(draft.isNotBlank()) { messages.add(Message(draft.trim(), true)); draft = "" } }) { Icon(Icons.Outlined.ArrowUpward, null, tint = Silver) }
-        }
-        Text(if(ar) "اربط موفر ذكاء اصطناعي من الإعدادات لتفعيل الإجابات." else "Connect an AI provider in settings to enable responses.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-    }
-}
-
-private data class Tool(val name: String, val category: String, val description: String)
-@Composable private fun ToolsScreen(ar: Boolean) {
-    var query by remember { mutableStateOf("") }
-    val tools = listOf(Tool("AI Writer","Writing","Draft and refine original text"), Tool("Text Summarizer","Writing","Condense long text into key points"), Tool("Translator","Writing","Translate text between languages"), Tool("Code Generator","Programming","Generate code from a clear request"), Tool("Code Explainer","Programming","Understand code and its behavior"), Tool("Email Writer","Productivity","Compose a polished email"), Tool("Document Analyzer","Documents","Ask structured questions about text"), Tool("Research Assistant","Research","Organize a research brief"))
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
-        BrandHeader(); Spacer(Modifier.height(22.dp)); Text("YOUSIVAR TOOLS STORE", color = Silver, fontSize = 19.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
-        Spacer(Modifier.height(14.dp)); OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search tools") }, leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp))
-        Spacer(Modifier.height(14.dp)); LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(tools.filter { it.name.contains(query, true) || it.category.contains(query, true) }) { tool ->
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(tool.name, color = Silver, fontWeight = FontWeight.Medium); Text(tool.category.uppercase(), color = Muted, fontSize = 9.sp, letterSpacing = 1.sp); Text(tool.description, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp)) }; Icon(Icons.Outlined.Lock, null, tint = Muted, modifier = Modifier.size(16.dp)) }
+            Spacer(Modifier.height(24.dp))
+            Text(if (arabic) "متجر الأدوات" else "TOOLS STORE", color = Muted, fontSize = 10.sp)
+            Spacer(Modifier.height(8.dp))
+            Card(Modifier.fillMaxWidth().clickable(onClick = onTools), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("◈", color = Silver, fontSize = 22.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(if (arabic) "الأدوات المتصلة بالقانون والتنفيذ" else "Configured tools and execution status", color = Silver)
                 }
             }
         }
-        Text(if(ar) "تحتاج الأدوات إلى موفر ذكاء متصل." else "Tool execution requires a connected AI provider.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
-@Composable private fun SettingsScreen(dark: Boolean, setDark: (Boolean) -> Unit, ar: Boolean, setAr: (Boolean) -> Unit) {
+@Composable
+private fun ChatScreen(viewModel: YousivarViewModel, arabic: Boolean) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var draft by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        if (state.currentConversation == null) viewModel.createConversation()
+    }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        BrandHeader()
+        Spacer(Modifier.height(16.dp))
+        Text(state.currentConversation?.title ?: (if (arabic) "محادثة جديدة" else "New conversation"), color = Silver, fontSize = 21.sp)
+        if (state.error != null) Text(state.error ?: "", color = Color(0xFFFFB4B4), fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val messages = state.currentConversation?.messages ?: emptyList()
+            if (messages.isEmpty()) {
+                item {
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(if (arabic) "ابدأ بسؤال أو فكرة" else "Start with a question or an idea", color = Muted)
+                    }
+                }
+            } else {
+                items(messages) { message ->
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(if (message.role == "user") Color(0xFF25282C) else Panel, RoundedCornerShape(14.dp))
+                            .padding(14.dp),
+                    ) {
+                        Text(if (message.role == "user") "YOU" else "Ω", color = Muted, fontSize = 9.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(message.content, color = Silver)
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                textStyle = TextStyle(color = Silver, fontSize = 14.sp),
+                decorationBox = { inner ->
+                    if (draft.isEmpty()) Text(if (arabic) "اكتب رسالتك…" else "Write your message…", color = Muted)
+                    inner()
+                },
+            )
+            IconButton(
+                enabled = !state.loading && draft.trim().isNotEmpty() && state.currentConversation != null,
+                onClick = {
+                    val content = draft.trim()
+                    draft = ""
+                    viewModel.sendMessage(content)
+                },
+            ) { Icon(Icons.Outlined.ArrowUpward, null, tint = Silver) }
+        }
+    }
+}
+
+@Composable
+private fun HistoryScreen(viewModel: YousivarViewModel, arabic: Boolean) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var search by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { viewModel.refreshConversations() }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        BrandHeader()
+        Spacer(Modifier.height(18.dp))
+        Text(if (arabic) "سجل المحادثات" else "Conversation history", color = Silver, fontSize = 21.sp)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            search,
+            {
+                search = it
+                viewModel.refreshConversations(it.ifBlank { null })
+            },
+            Modifier.fillMaxWidth(),
+            placeholder = { Text("Search") },
+            singleLine = true,
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.conversations) { conversation ->
+                Card(
+                    Modifier.fillFillWidth().clickable { viewModel.openConversation(conversation.id) },
+                    colors = CardDefaults.cardColors(containerColor = Panel),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(conversation.title, color = Silver, fontWeight = FontWeight.Medium)
+                        Text(conversation.updatedAt, color = Muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolsScreen(viewModel: YousivarViewModel, arabic: Boolean) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshTools() }
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        BrandHeader()
+        Spacer(Modifier.height(22.dp))
+        Text(if (arabic) "متجر الأدوات" else "YOUSIVAR TOOLS STORE", color = Silver, fontSize = 19.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(state.tools) { tool ->
+                Card(Modifier.fillFillWidth(), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tool.name, color = Silver)
+                            Text(tool.category, color = Muted, fontSize = 9.sp)
+                            Text(tool.description, color = Muted, fontSize = 11.sp)
+                        }
+                        Icon(Icons.Outlined.CheckCircle, null, tint = Silver)
+                    }
+                }
+            }
+        }
+        Text(
+            if (state.tools.isEmpty()) "No active tools returned by the backend." else "Tools are registered and server-executed.",
+            color = Muted,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    dark: Boolean,
+    setDark: (Boolean) -> Unit,
+    arabic: Boolean,
+    setArabic: (Boolean) -> Unit,
+    viewModel: YousivarViewModel,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        BrandHeader(); Spacer(Modifier.height(26.dp)); Text(if(ar) "الإعدادات" else "Settings", color = Silver, fontSize = 26.sp); Spacer(Modifier.height(18.dp))
-        SettingRow(if(ar) "المظهر الداكن" else "Dark appearance", if(ar) "واجهة سوداء وفضية" else "Black and silver interface") { Switch(dark, setDark) }
-        SettingRow(if(ar) "اللغة العربية" else "Arabic language", if(ar) "تخطيط من اليمين إلى اليسار" else "Right-to-left interface") { Switch(ar, setAr) }
-        Spacer(Modifier.height(18.dp)); Text(if(ar) "الذكاء الاصطناعي" else "AI CONNECTION", color = Muted, fontSize = 10.sp, letterSpacing = 1.4.sp); Spacer(Modifier.height(8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel)) { Column(Modifier.padding(16.dp)) { Text(if(ar) "لا يوجد موفر متصل" else "No provider connected", color = Silver, fontWeight = FontWeight.Medium); Spacer(Modifier.height(5.dp)); Text(if(ar) "يتم حفظ مفاتيح الإنتاج على الخادم فقط." else "Production credentials belong on your backend. This starter keeps no provider secrets in the APK.", color = Muted, fontSize = 12.sp) } }
-        Spacer(Modifier.height(22.dp)); Text("YOUSIVAR–Ω · 0.1.0", color = Muted, fontSize = 12.sp)
+        BrandHeader()
+        Spacer(Modifier.height(26.dp))
+        Text(if (arabic) "الإعدادات" else "Settings", color = Silver, fontSize = 26.sp)
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Dark appearance", color = Silver, modifier = Modifier.weight(1f))
+            Switch(dark, setDark)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Arabic / RTL", color = Silver, modifier = Modifier.weight(1f))
+            Switch(arabic, setArabic)
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(state.currentUser?.email ?: "Signed in", color = Muted)
+        Spacer(Modifier.height(18.dp))
+        OutlinedButton(onClick = { viewModel.logout() }, modifier = Modifier.fillMaxWidth()) {
+            Text("Sign out")
+        }
     }
 }
 
-@Composable private fun SettingRow(title: String, subtitle: String, trailing: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(title, color = Silver, fontSize = 14.sp); Text(subtitle, color = Muted, fontSize = 11.sp) }; trailing() }
-}
-private fun label(destination: Destination, ar: Boolean): String = when(destination) {
-    Destination.Home -> if(ar) "الرئيسية" else "Home"
-    Destination.Chat -> if(ar) "محادثة" else "Chat"
-    Destination.Tools -> if(ar) "الأدوات" else "Tools"
-    Destination.Settings -> if(ar) "الإعدادات" else "Settings"
+private fun Modifier.fillFillWidth(): Modifier = this.fillMaxWidth()
+
+private fun label(destination: Destination, arabic: Boolean): String = when (destination) {
+    Destination.Home -> if (arabic) "الرئيسية" else "Home"
+    Destination.Chat -> if (arabic) "محادثة" else "Chat"
+    Destination.History -> if (arabic) "السجل" else "History"
+    Destination.Tools -> if (arabic) "الأدوات" else "Tools"
+    Destination.Settings -> if (arabic) "الإعدادات" else "Settings"
 }

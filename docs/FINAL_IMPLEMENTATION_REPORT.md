@@ -105,3 +105,15 @@ The APK output path is `app/build/outputs/apk/debug/app-debug.apk`. The current 
 | Production deployment | NOT IMPLEMENTED / NOT LIVE-TESTED |
 
 Next steps are to resolve the GitHub Actions approval/policy gate, add meaningful Android tests, connect Android authentication/chat through a typed API client and secure token storage, then implement persisted conversations and the provider/tool platform in separately tested migrations and milestones.
+
+## 12. Continuation milestone — 2026-12-22
+
+- Added migrations `002_conversations.sql` and `003_tools.sql`.
+- Added owner-scoped conversation CRUD/search and persisted provider-backed messages.
+- Added a provider SSE route at `/api/v1/conversations/{conversationId}/messages/stream`.
+- Added real tool endpoints and execution records for Calculator, JSON Processing and Date/Time.
+- Added Android typed Retrofit/Moshi API communication, encrypted token storage, authentication UI, conversation history and live tool listing.
+- Added Android unit tests for URL normalization and bearer-token handling.
+- Verification: 25 backend tests passed, PostgreSQL migrations applied twice, npm audit found 0 vulnerabilities, and OpenAPI lint passed.
+- Android APK build was not verified locally because Google Maven/DNS resolution was unavailable; Android source is not claimed verified as compiled.
+- No live AI provider, external service or production deployment was verified.

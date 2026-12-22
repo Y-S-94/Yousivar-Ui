@@ -29,8 +29,10 @@ const baseConfig: AppConfig = {
 let app: FastifyInstance;
 
 before(async () => {
-  const migration = await readFile(new URL('../migrations/001_auth.sql', import.meta.url), 'utf8');
-  await testPool.query(migration);
+  for (const file of ['001_auth.sql', '002_conversations.sql', '003_tools.sql']) {
+    const migration = await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8');
+    await testPool.query(migration);
+  }
 });
 
 beforeEach(async () => {
@@ -304,5 +306,143 @@ describe('authentication and authorization', () => {
     assert.equal(extra.statusCode, 400);
     assert.equal(short.statusCode, 400);
     assert.equal((await testPool.query('SELECT id FROM app_users')).rowCount, 0);
+  });
+
+  it('creates, lists, updates, searches and deletes owned conversations', async () => {
+    const alice = await register('conversations@example.test');
+    const bob = await register('conversations-bob@example.test');
+    const headers = { authorization: `Bearer ${alice.accessToken}` };
+    const bobHeaders = { authorization: `Bearer ${bob.accessToken}` };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/conversations',
+      headers,
+      payload: { title: 'Architecture notes', model: 'test-model', systemPrompt: 'Be concise.' },
+    });
+    assert.equal(created.statusCode, 201);
+    const conversation = created.json();
+    assert.equal(conversation.title, 'Architecture notes');
+
+    const list = await app.inject({ method: 'GET', url: '/api/v1/conversations?search=architecture', headers });
+    assert.equal(list.statusCode, 200);
+    assert.equal(list.json().conversations.length, 1);
+    assert.equal(list.json().conversations[0].id, conversation.id);
+
+    const otherUserList = await app.inject({ method: 'GET', url: '/api/v1/conversations', headers: bobHeaders });
+    assert.equal(otherUserList.statusCode, 200);
+    assert.equal(otherUserList.json().conversations.length, 0);
+
+    const detail = await app.inject({ method: 'GET', url: `/api/v1/conversations/${conversation.id}`, headers });
+    assert.equal(detail.statusCode, 200);
+    assert.deepEqual(detail.json().messages, []);
+
+    const updated = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/conversations/${conversation.id}`,
+      headers,
+      payload: { title: 'Renamed notes' },
+    });
+    assert.equal(updated.statusCode, 200);
+    assert.equal(updated.json().title, 'Renamed notes');
+
+    const deletedByBob = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/conversations/${conversation.id}`,
+      headers: bobHeaders,
+    });
+    assert.equal(deletedByBob.statusCode, 404);
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/conversations/${conversation.id}`,
+      headers,
+    });
+    assert.equal(deleted.statusCode, 204);
+  });
+
+  it('persists user and assistant messages in a verified provider call', async () => {
+    const user = await register('conversation-message@example.test');
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/conversations',
+      headers,
+      payload: { model: 'test-model' },
+    });
+    const conversationId = created.json().id;
+    await app.close();
+    app = await createApi({
+      ...baseConfig,
+      aiBaseUrl: 'https://provider.example.test/v1',
+      aiApiKey: 'test-provider-key',
+    }, {
+      pool: testPool,
+      logger: false,
+      fetchImpl: async (_input, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.stream, false);
+        assert.equal(body.messages.at(-1).content, 'Explain PostgreSQL indexes.');
+        return new Response(JSON.stringify({
+          id: 'chatcmpl-conversation',
+          object: 'chat.completion',
+          created: 1_797_965_000,
+          model: 'test-model',
+          choices: [{ index: 0, message: { role: 'assistant', content: 'Use indexed columns carefully.' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 12, completion_tokens: 7, total_tokens: 19 },
+        }));
+      },
+    });
+    const sent = await app.inject({
+      method: 'POST',
+      url: `/api/v1/conversations/${conversationId}/messages`,
+      headers,
+      payload: { content: 'Explain PostgreSQL indexes.' },
+    });
+    assert.equal(sent.statusCode, 200, sent.body);
+    assert.equal(sent.json().assistantMessage.content, 'Use indexed columns carefully.');
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: `/api/v1/conversations/${conversationId}`,
+      headers,
+    });
+    assert.equal(detail.statusCode, 200);
+    assert.equal(detail.json().messages.length, 2);
+    assert.deepEqual(detail.json().messages.map((message: { role: string }) => message.role), ['user', 'assistant']);
+  });
+
+  it('registers only real tools and executes bounded calculator and JSON handlers', async () => {
+    const user = await register('tools@example.test');
+    const headers = { authorization: `Bearer ${user.accessToken}` };
+    const list = await app.inject({ method: 'GET', url: '/api/v1/tools', headers });
+    assert.equal(list.statusCode, 200);
+    assert.equal(list.json().tools.length, 3);
+    assert.deepEqual(list.json().tools.map((tool: { id: string }) => tool.id).sort(), ['calculator', 'date-time', 'json-processing']);
+
+    const calculation = await app.inject({
+      method: 'POST',
+      url: '/api/v1/tools/calculator/execute',
+      headers,
+      payload: { expression: '12 * 3 + 4' },
+    });
+    assert.equal(calculation.statusCode, 200);
+    assert.equal(calculation.json().output.result, 40);
+
+    const json = await app.inject({
+      method: 'POST',
+      url: '/api/v1/tools/json-processing/execute',
+      headers,
+      payload: { text: '{"b":2,"a":1}', operation: 'pretty' },
+    });
+    assert.equal(json.statusCode, 200);
+    assert.equal(json.json().output.valid, true);
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/v1/tools/calculator/execute',
+      headers,
+      payload: { expression: 'process.exit(1)' },
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.deepEqual(invalid.json(), { error: 'invalid_tool_input' });
   });
 });

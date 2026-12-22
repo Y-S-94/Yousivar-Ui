@@ -95,3 +95,15 @@ Updated: 2026-12-22
 - Verification: `npm ci` and `npm audit --audit-level=high` succeeded with 0 vulnerabilities; TypeScript build succeeded; applying the migration twice against a disposable PostgreSQL 16 database succeeded; `npm test` passed all 22 tests.
 - No production database was accessed or changed. The corrected CI workflow still requires a post-push run for remote verification.
 - Full Android account/chat integration, tools, admin, sandbox, RAG, integrations and broader platform capabilities remain unimplemented; see `docs/IMPLEMENTATION_AUDIT.md` and `docs/PROJECT_ROADMAP.md`.
+
+## Phase A/B continuation — Persistent chat and real tools — 2026-12-22
+
+- Added PostgreSQL migrations for owner-scoped conversations/messages and tool metadata/execution records.
+- Added conversation create/list/detail/update/delete/search and provider-backed message persistence routes.
+- Added a server-Sent Events provider route for future Android streaming consumption.
+- Added real, bounded handlers for calculator, JSON processing and date/time; execution records retain status, input and output.
+- Added Android Retrofit/Moshi API models/services, EncryptedSharedPreferences token storage, login/register UI, conversation history UI and backend tool listing.
+- Added Android unit tests for URL normalization and bearer-token handling.
+- Verification: 25 backend tests pass against PostgreSQL 16; migration 002/003 apply twice; npm audit reports 0 vulnerabilities; OpenAPI lint passes.
+- Android Gradle compilation could not be executed locally because Google Maven/DNS resolution was unavailable; no Android build success is claimed for this milestone.
+- Remaining work includes Android SSE consumption/edit/regenerate/delete controls, provider/model registry, agents, sandbox, RAG, admin and external integrations.

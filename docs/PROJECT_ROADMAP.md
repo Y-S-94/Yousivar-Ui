@@ -5,6 +5,9 @@ Status meanings: **Implemented** means present in source; **Tested** means cover
 ## Baseline
 
 - Android Kotlin/Compose foundation: **Implemented**; local Compose state only. Gradle currently reports `testDebugUnitTest NO-SOURCE`.
+- Android authentication/API foundation: **Partially Implemented**; typed Retrofit/Moshi client, encrypted bearer-session storage, login/register UI, conversation and tool views exist. SSE consumption and Compose tests remain.
+- Persistent conversations: **Implemented** and integration tested; OpenAPI/Android integration added.
+- Real bounded tools: calculator, JSON processing and date/time are **Implemented** and integration tested. Most catalog categories remain **Not Implemented**.
 - Backend Fastify authentication, PostgreSQL sessions, owner profile, non-streaming chat gateway: **Implemented** and integration tested (see `PROJECT_STATUS.md`). Provider access **Requires Configuration**.
 - AI streaming, tools/functions, RBAC/admin, integrations, sandbox, RAG, voice, and Android API client: **Not Implemented**.
 - Redis shared rate limiting: **Not Implemented**. Current limits are process-local.

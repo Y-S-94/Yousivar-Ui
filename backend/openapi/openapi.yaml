@@ -197,6 +197,214 @@ paths:
         '500': { $ref: '#/components/responses/InternalError' }
         '426': { $ref: '#/components/responses/HttpsRequired' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/conversations:
+    post:
+      tags: [AI]
+      summary: Create a database-backed conversation
+      operationId: createConversation
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreate'
+      responses:
+        '201':
+          description: Conversation created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    get:
+      tags: [AI]
+      summary: List authenticated user's conversations
+      operationId: listConversations
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+        - name: cursor
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Owner-scoped conversation list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversations]
+                properties:
+                  conversations:
+                    type: array
+                    items: { $ref: '#/components/schemas/Conversation' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/conversations/{conversationId}:
+    get:
+      tags: [AI]
+      summary: Read an owned conversation with message history
+      operationId: getConversation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Conversation and messages.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversationDetail' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ConversationNotFound' }
+    patch:
+      tags: [AI]
+      summary: Update an owned conversation
+      operationId: updateConversation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationUpdate'
+      responses:
+        '200':
+          description: Updated conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Conversation' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ConversationNotFound' }
+    delete:
+      tags: [AI]
+      summary: Delete an owned conversation and its messages
+      operationId: deleteConversation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Conversation deleted. }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ConversationNotFound' }
+  /api/v1/conversations/{conversationId}/messages:
+    post:
+      tags: [AI]
+      summary: Persist a user message and provider-backed assistant response
+      operationId: sendConversationMessage
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessage'
+      responses:
+        '200':
+          description: Persisted user and assistant messages.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SendMessageResponse' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ConversationNotFound' }
+        '502': { description: Provider failure or invalid provider response. }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/tools:
+    get:
+      tags: [AI]
+      summary: List enabled, server-executable tools
+      operationId: listTools
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Registered real tools.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tools]
+                properties:
+                  tools:
+                    type: array
+                    items: { $ref: '#/components/schemas/Tool' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/tools/{toolId}/execute:
+    post:
+      tags: [AI]
+      summary: Execute a registered bounded tool handler
+      operationId: executeTool
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: toolId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Tool succeeded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ToolExecution' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ToolNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/conversations/{conversationId}/messages/stream:
+    post:
+      tags: [AI]
+      summary: Stream a provider-backed assistant response and persist the completed message
+      operationId: streamConversationMessage
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessage'
+      responses:
+        '200':
+          description: Server-Sent Events containing delta and done/error events.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '404': { $ref: '#/components/responses/ConversationNotFound' }
+        '502': { description: Provider failure or invalid provider response. }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/ai/chat:
     post:
       tags: [AI]
@@ -250,7 +458,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid_request, request_too_large, unsupported_media_type, rate_limited, unauthorized, registration_closed, email_unavailable, provider_not_configured, provider_error, provider_unavailable, invalid_provider_response, https_required, service_unavailable, not_found, internal_error]
+          enum: [invalid_request, request_too_large, unsupported_media_type, rate_limited, unauthorized, registration_closed, email_unavailable, provider_not_configured, provider_error, provider_unavailable, invalid_provider_response, https_required, service_unavailable, not_found, conversation_not_found, tool_not_found, invalid_tool_input, tool_execution_failed, internal_error]
     User:
       type: object
       additionalProperties: false
@@ -267,6 +475,97 @@ components:
         accessToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
         expiresAt: { type: string, format: date-time }
         user: { $ref: '#/components/schemas/User' }
+    Tool:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, category, version, inputSchema, outputSchema, permission, timeoutMs, enabled]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        category: { type: string }
+        version: { type: string }
+        inputSchema: { type: object }
+        outputSchema: { type: object }
+        permission: { type: string }
+        timeoutMs: { type: integer, minimum: 1 }
+        enabled: { type: boolean }
+    ToolExecution:
+      type: object
+      additionalProperties: false
+      required: [executionId, status, output]
+      properties:
+        executionId: { type: string, format: uuid }
+        status: { type: string, enum: [succeeded] }
+        output: { type: object }
+    ConversationCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        model: { type: [string, 'null'], minLength: 1, maxLength: 120 }
+        systemPrompt: { type: [string, 'null'], maxLength: 30000 }
+    ConversationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        model: { type: [string, 'null'], minLength: 1, maxLength: 120 }
+        systemPrompt: { type: [string, 'null'], maxLength: 30000 }
+    Conversation:
+      type: object
+      additionalProperties: false
+      required: [id, title, model, systemPrompt, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        model: { type: [string, 'null'], maxLength: 120 }
+        systemPrompt: { type: [string, 'null'], maxLength: 30000 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ConversationMessage:
+      type: object
+      additionalProperties: false
+      required: [id, role, content, model, usage, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [system, user, assistant] }
+        content: { type: string, maxLength: 1000000 }
+        model: { type: [string, 'null'], maxLength: 120 }
+        usage:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            promptTokens: { type: integer, minimum: 0 }
+            completionTokens: { type: integer, minimum: 0 }
+            totalTokens: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+    ConversationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Conversation'
+        - type: object
+          additionalProperties: false
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items: { $ref: '#/components/schemas/ConversationMessage' }
+    SendMessage:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, maxLength: 30000 }
+        model: { type: string, minLength: 1, maxLength: 120 }
+    SendMessageResponse:
+      type: object
+      additionalProperties: false
+      required: [conversationId, userMessage, assistantMessage]
+      properties:
+        conversationId: { type: string, format: uuid }
+        userMessage: { $ref: '#/components/schemas/ConversationMessage' }
+        assistantMessage: { $ref: '#/components/schemas/ConversationMessage' }
     ChatRequest:
       type: object
       additionalProperties: false
@@ -373,6 +672,16 @@ components:
           schema: { $ref: '#/components/schemas/ApiError' }
     ServiceUnavailable:
       description: Database or provider dependency is unavailable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ConversationNotFound:
+      description: Conversation does not exist or belongs to another user.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ToolNotFound:
+      description: Tool does not exist or is not enabled.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ApiError' }

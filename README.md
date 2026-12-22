@@ -104,6 +104,10 @@ The long-term vision is modular and provider-agnostic:
 
 | Status | Meaning |
 |---|---|
+| Android authenticated API client | **Foundation** | Typed Retrofit/Moshi client and encrypted bearer-session storage; APK build still needs network-capable verification. |
+| Persistent conversations | **Implemented** | PostgreSQL owner-scoped CRUD/search and provider-backed message persistence are integration tested. |
+| Streaming chat | **Foundation** | Backend SSE route exists; Android SSE consumption is pending. |
+| Real bounded tools | **Foundation** | Calculator, JSON processing and date/time execute through PostgreSQL-backed tool handlers; broader catalogue remains planned. |
 | **Implemented** | Present and verifiable in the current repository. |
 | **Foundation** | A starter or interface exists, but end-to-end behavior is incomplete. |
 | **Planned** | Documented direction, not yet shipped. |
