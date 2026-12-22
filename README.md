@@ -287,8 +287,8 @@ The repository does not contain verified application screenshots. Screenshots mu
 | Coroutines | Declared in app dependencies |
 | Navigation Compose | Declared in app dependencies |
 | Room | Declared runtime dependencies; no models or migrations are implemented |
-| Android Gradle Plugin | 9.2.1 |
-| Gradle | 9.4.1 |
+| Android Gradle Plugin | 9.3.1 |
+| Gradle | 9.5.0 |
 | JDK | 17 |
 
 The repository also declares lifecycle, Core KTX, Activity Compose, Compose UI, and Compose tooling dependencies. Hilt, Retrofit, OkHttp, DataStore, and other libraries should not be listed as implemented until they are present in the build and source.
@@ -434,8 +434,8 @@ See [API_REFERENCE.md](docs/API_REFERENCE.md) for the starter contract.
 - JDK 17
 - Android SDK 37.1 platform package
 - Android SDK Build Tools 36.0.0
-- Gradle 9.4.1
-- Android Gradle Plugin 9.2.1
+- Gradle 9.5.0
+- Android Gradle Plugin 9.3.1
 - Android Studio or an equivalent compatible build environment
 - Git
 
@@ -540,11 +540,11 @@ Install through Android Studio or an authorized package installer. ADB installat
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-No successful local APK build is claimed in this README. CI must be used until a real build runner output confirms compilation.
+The debug APK was built and verified locally on Termux on 2026-12-22 using the Termux-native AAPT2 override. See [TERMUX_BUILD.md](TERMUX_BUILD.md) for the exact command and platform notes.
 
 ## Termux Build
 
-Native Android SDK tooling may not work reliably on ARM64 Termux even if Java and the Gradle wrapper are installed. The repository’s supported route is the Ubuntu GitHub Actions runner.
+Android Gradle Plugin host tools include Linux x86_64 binaries that do not run directly on ARM64 Termux. The native AAPT2 override was used successfully for a local APK build; Ubuntu GitHub Actions remains the reproducible build route.
 
 ### Local Termux route
 
@@ -565,8 +565,8 @@ sdk.dir=/verified/path/to/android-sdk
 Build:
 
 ```sh
-sh gradlew --no-daemon test
-sh gradlew --no-daemon assembleDebug
+sh gradlew --no-daemon -Pandroid.aapt2FromMavenOverride="$(command -v aapt2)" test
+sh gradlew --no-daemon -Pandroid.aapt2FromMavenOverride="$(command -v aapt2)" assembleDebug
 test -s app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -591,7 +591,7 @@ The workflow:
 
 - Checks out the repository.
 - Installs Temurin JDK 17.
-- Sets up Gradle 9.4.1.
+- Sets up Gradle 9.5.0.
 - Installs Android SDK platform 37.1 and Build Tools 36.0.0.
 - Accepts SDK licenses.
 - Runs Gradle unit tests.

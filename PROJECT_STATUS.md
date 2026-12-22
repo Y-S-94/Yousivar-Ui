@@ -37,3 +37,17 @@ Updated: 2026-12-17
 5. Add authenticated server-side user sessions before connecting private chats.
 6. Implement and test tools individually; only list tools that actually execute.
 7. Complete security review and verify release APK metadata/signing.
+
+## Stage 1 update — 2026-12-21
+
+- Raised Android Gradle Plugin to 9.3.1 and the Gradle wrapper/CI Gradle to 9.5.0 to meet the documented minimum toolchain for compile SDK 37.1.
+- On Termux ARM64, the Maven AAPT2 binary cannot execute because it is a Linux x86_64/glibc binary. Passing the installed Termux-native AAPT2 with `-Pandroid.aapt2FromMavenOverride=...` allowed `sh gradlew --no-daemon ... test` to finish successfully; Gradle reported `testDebugUnitTest NO-SOURCE`, so this is compilation/resource processing coverage, not a unit test suite.
+- A Termux `assembleDebug` attempt with that override reached `mergeExtDexDebug` and stalled without further task output; it was interrupted. No APK build is claimed. The Ubuntu CI workflow remains the required full APK verification route.
+- No API, Android runtime feature, or credentials were changed in this stage. Stage 1 remains incomplete until `test` and `assembleDebug` pass with the updated toolchain on the supported CI runner.
+
+## Stage 1 continuation — 2026-12-22
+
+- Re-ran `sh gradlew --no-daemon -Pandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2 test` with AGP 9.3.1 and Gradle 9.5.0: **BUILD SUCCESSFUL**. The task graph still reports `testDebugUnitTest NO-SOURCE`; no unit test cases exist yet.
+- Ran the same command with `assembleDebug`: **BUILD SUCCESSFUL** in 6m 18s. D8 spent several minutes in `mergeExtDexDebug`; a JVM thread dump showed it actively compiling R8/D8 classes, and it later completed.
+- Verified `app/build/outputs/apk/debug/app-debug.apk` exists, is 20 MiB, is recognized as an Android package, and passes `unzip -t`. AAPT2 reports package `com.yousivar.omega`, version `0.1.0`, min SDK 26 and target SDK 35. SHA-256: `0d707b6117c31dbb06a503f06df553eb5a83c8bd52e972c892db49dc506c934c`.
+- Stage 1 Android build verification is complete locally. This does not replace running the updated GitHub Actions workflow on Ubuntu.
