@@ -4,7 +4,7 @@ The backend is a Fastify API gateway with PostgreSQL-backed accounts and session
 
 1. Install Node.js 24 or newer and PostgreSQL 14 or newer.
 2. In `backend/`, run `npm ci`.
-3. Set `DATABASE_URL` in the backend process environment and run `npm run build`, then `npm run db:migrate`. Production database URLs must use `sslmode=verify-full` (and the database CA if the provider requires it).
+3. Set `NODE_ENV` explicitly to `development`, `test`, or `production`, set `DATABASE_URL` in the backend process environment, then run `npm run build` and `npm run db:migrate`. The application refuses to start or run database maintenance if `NODE_ENV` is missing or invalid. Production database URLs must use `sslmode=verify-full` (and the database CA if the provider requires it).
 4. For AI chat, set `AI_BASE_URL` to an HTTP(S) provider API root and `AI_API_KEY` in the backend process environment. Production requires an HTTPS provider URL. Never put the key in Android resources or source control.
 5. Set `CORS_ORIGINS` to comma-separated exact origins when browser clients need access. Production origins must use HTTPS.
 6. In production, terminate TLS at the ingress and set `TRUST_PROXY_CIDRS` to exact ingress proxy IPs/CIDRs. The API rejects production traffic that does not appear as HTTPS from a trusted proxy.

@@ -18,10 +18,20 @@ export interface AppConfig {
   featureFlags: FeatureFlags;
 }
 
+type NodeEnvironment = AppConfig['nodeEnv'];
+
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value = env[key]?.trim();
   if (!value) throw new Error(`${key} is required`);
   return value;
+}
+
+function loadNodeEnvironment(env: NodeJS.ProcessEnv): NodeEnvironment {
+  const nodeEnv = required(env, 'NODE_ENV');
+  if (nodeEnv !== 'development' && nodeEnv !== 'test' && nodeEnv !== 'production') {
+    throw new Error('NODE_ENV must be development, test, or production');
+  }
+  return nodeEnv;
 }
 
 function parseBooleanFlag(raw: string | undefined, fallback: boolean, key: string): boolean {
@@ -49,10 +59,7 @@ function validateDatabaseUrl(value: string, production: boolean): string {
 }
 
 export function loadDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const nodeEnv = env.NODE_ENV ?? 'development';
-  if (nodeEnv !== 'development' && nodeEnv !== 'test' && nodeEnv !== 'production') {
-    throw new Error('NODE_ENV must be development, test, or production');
-  }
+  const nodeEnv = loadNodeEnvironment(env);
   return validateDatabaseUrl(required(env, 'DATABASE_URL'), nodeEnv === 'production');
 }
 
@@ -74,10 +81,7 @@ function parseOrigins(raw: string | undefined, production: boolean): string[] {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const nodeEnv = env.NODE_ENV ?? 'development';
-  if (nodeEnv !== 'development' && nodeEnv !== 'test' && nodeEnv !== 'production') {
-    throw new Error('NODE_ENV must be development, test, or production');
-  }
+  const nodeEnv = loadNodeEnvironment(env);
   const production = nodeEnv === 'production';
   const trustedProxyCidrs = (env.TRUST_PROXY_CIDRS ?? '').split(',').map((part) => part.trim()).filter(Boolean);
   if (production && trustedProxyCidrs.length === 0) {

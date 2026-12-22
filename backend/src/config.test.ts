@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fastifyServerOptions, loadConfig } from './config.js';
+import { fastifyServerOptions, loadConfig, loadDatabaseUrl } from './config.js';
 
 describe('backend deployment configuration', () => {
+  it('requires an explicit environment instead of defaulting to development', () => {
+    const env = { DATABASE_URL: 'postgresql:///config_test' };
+    assert.throws(() => loadConfig(env), /NODE_ENV is required/);
+    assert.throws(() => loadDatabaseUrl(env), /NODE_ENV is required/);
+  });
+
   it('requires a database URL instead of inventing a local credential or database', () => {
     assert.throws(() => loadConfig({ NODE_ENV: 'test' }), /DATABASE_URL is required/);
   });

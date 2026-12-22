@@ -27,6 +27,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      NODE_ENV: test
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/yousivar_test
       TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/yousivar_test
     steps:
@@ -43,7 +44,7 @@ jobs:
         run: npm audit --audit-level=high
         working-directory: backend
       - name: Apply backend database migration
-        run: npm run db:migrate
+        run: npm run build && npm run db:migrate
         working-directory: backend
       - name: Build and test backend security
         run: npm test

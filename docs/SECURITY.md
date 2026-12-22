@@ -12,12 +12,13 @@
 - Authorization and cookie headers are redacted. Security events record event type, request ID, and user ID on successful actions, without logging passwords, bearer tokens, or message bodies.
 - CORS allows only exact configured origins and does not enable credential cookies.
 - Production startup requires trusted proxy CIDRs and rejects requests that do not arrive as HTTPS through the configured TLS ingress. AI provider base URLs must use HTTPS in production.
+- `NODE_ENV` must be explicitly set to `development`, `test`, or `production`; missing or invalid values fail startup and database maintenance rather than silently selecting weaker development settings.
 - Android requests only the Internet permission.
 - Local chat state is volatile and is not represented as encrypted or backed up storage.
 
 ## Threat model and gaps
 
-PostgreSQL is required and must be provisioned and backed up by the operator. `DATABASE_URL` and `AI_API_KEY` belong in a secret manager or protected process environment; `.env` is for local development and is ignored by Git. Run `npm run db:migrate` as a deployment step.
+PostgreSQL is required and must be provisioned and backed up by the operator. `NODE_ENV`, `DATABASE_URL` and `AI_API_KEY` belong in protected process configuration; `.env` is for local development and is ignored by Git. Set `NODE_ENV=production` in production and run `npm run build` followed by `npm run db:migrate` as a deployment step.
 
 TLS terminates at the ingress. Set `TRUST_PROXY_CIDRS` to the exact proxy addresses or CIDRs; do not trust all forwarded headers. Production also requires `DATABASE_URL` with `sslmode=verify-full`, plus the database CA where needed. Configure `CORS_ORIGINS` with exact HTTPS origins. The current rate-limit store is in memory and applies per process. `@fastify/rate-limit` documents an optional Redis store that uses `ioredis`, but this repository does not configure or test it. Do not run multiple API replicas expecting shared limits until a Redis client, protected `REDIS_URL`, failure policy, and multi-instance integration test are added.
 

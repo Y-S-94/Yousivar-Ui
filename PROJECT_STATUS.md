@@ -85,3 +85,13 @@ Updated: 2026-12-22
 - OpenAPI validation: Redocly CLI lint passed on `backend/openapi/openapi.yaml` after correcting the public-operation security declarations and retaining the repository's explicitly unspecified license status.
 - Cross-document verification: exact Fastify route set equals the OpenAPI path set (8 routes); local Markdown link scan found no broken links; implementation/test labels were checked against source. `git diff --check` passed.
 - No runtime routes, Android behavior, tools, integrations, Worker, Admin or sandbox implementation changed. No commit or push was created for this documentation phase.
+
+## Stage 3 — Configuration fail-closed and backend CI verification — 2026-12-22
+
+- Audited the live `main` revision `64284679dc73db801368cf6af078f633bd8b7d17`; the working tree was clean before work began.
+- Fixed the missing-`NODE_ENV` fallback: API configuration and database maintenance now require an explicit `development`, `test`, or `production` value. Added regression coverage and updated setup/security guidance.
+- Inspected the latest GitHub Actions run. Its Android job passed the debug APK build, but Android unit tests remain `NO-SOURCE`. The backend job failed because migration ran before TypeScript compilation and `dist/migrate.js` did not exist.
+- Updated backend CI to set `NODE_ENV=test` and compile before applying the migration.
+- Verification: `npm ci` and `npm audit --audit-level=high` succeeded with 0 vulnerabilities; TypeScript build succeeded; applying the migration twice against a disposable PostgreSQL 16 database succeeded; `npm test` passed all 22 tests.
+- No production database was accessed or changed. The corrected CI workflow still requires a post-push run for remote verification.
+- Full Android account/chat integration, tools, admin, sandbox, RAG, integrations and broader platform capabilities remain unimplemented; see `docs/IMPLEMENTATION_AUDIT.md` and `docs/PROJECT_ROADMAP.md`.
