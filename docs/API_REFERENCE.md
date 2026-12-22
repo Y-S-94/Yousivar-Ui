@@ -1,6 +1,8 @@
 # API reference
 
-**Status:** The endpoint reference and [`backend/openapi/openapi.yaml`](../backend/openapi/openapi.yaml) describe the current Fastify server only. Listed route behavior is **Implemented**; authentication, owner checks and chat/provider behavior have integration coverage. `/ready` and some middleware failure branches are documented but do not yet have a dedicated route test. Tools, Functions, Admin, integrations, RBAC, streaming and conversation APIs are **Planned/Not Implemented** and intentionally absent from the OpenAPI paths.
+**Status:** The endpoint reference and [`backend/openapi/openapi.yaml`](../backend/openapi/openapi.yaml) describe the current Fastify server only. Listed route behavior is **Implemented**; authentication, owner checks, production registration gating, request IDs and chat/provider behavior have integration coverage. `/ready` and some middleware failure branches are documented but do not yet have a dedicated route test. Tools, Functions, Admin, integrations, RBAC, streaming and conversation APIs are **Planned/Not Implemented** and intentionally absent from the OpenAPI paths.
+
+Every response carries a server-generated UUID in `X-Request-Id`. Caller-supplied request IDs are ignored so untrusted clients cannot choose the correlation value used in logs.
 
 ## `GET /health`
 
@@ -19,6 +21,8 @@ All authentication routes use JSON bodies and return strict JSON. Access tokens 
 Body: `{ "email": "person@example.com", "password": "at least 12 characters" }`.
 
 Returns `201` with `{ "tokenType":"Bearer", "accessToken":"…", "expiresAt":"…", "user":{"id":"…","email":"…"} }`. Emails are normalized to lowercase. Passwords are stored as salted scrypt hashes; plaintext passwords are never written to the database.
+
+Returns `403 {"error":"registration_closed"}` when `REGISTRATION_ENABLED=false`. Registration is enabled by default in development/test and disabled by default in production; enabling it in production requires an explicit `REGISTRATION_ENABLED=true` setting.
 
 ### `POST /api/v1/auth/login`
 

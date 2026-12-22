@@ -26,6 +26,7 @@ const errorCodeSchema = z.enum([
   'unsupported_media_type',
   'rate_limited',
   'unauthorized',
+  'registration_closed',
   'email_unavailable',
   'provider_not_configured',
   'provider_error',
@@ -133,6 +134,10 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
 
   app.decorateRequest('auth', null);
   if (ownsPool) app.addHook('onClose', async () => pool.end());
+  app.addHook('onSend', async (request, reply, payload) => {
+    reply.header('x-request-id', request.id);
+    return payload;
+  });
   app.addHook('onRequest', async (request, reply) => {
     if (config.nodeEnv === 'production' && request.protocol !== 'https') {
       return sendError(reply, 426, 'https_required');
@@ -197,6 +202,7 @@ export async function createApi(config: AppConfig, options: CreateApiOptions = {
   app.post('/api/v1/auth/register', {
     config: { rateLimit: { max: config.authLimit, timeWindow: config.authWindowMs } },
   }, async (request, reply) => {
+    if (!config.featureFlags.registrationEnabled) return sendError(reply, 403, 'registration_closed');
     const parsed = z.object({
       email: z.string().email().max(254),
       password: z.string().min(12).max(128).refine(isValidPasswordBytes),

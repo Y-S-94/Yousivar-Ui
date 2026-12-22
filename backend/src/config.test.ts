@@ -11,6 +11,18 @@ describe('backend deployment configuration', () => {
     assert.throws(() => loadConfig({ NODE_ENV: 'production', DATABASE_URL: 'postgresql:///config_test' }), /TRUST_PROXY_CIDRS/);
   });
 
+  it('closes production registration by default and requires an explicit boolean to override it', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql:///config_test?sslmode=verify-full',
+      TRUST_PROXY_CIDRS: '10.0.0.8',
+    };
+    assert.equal(loadConfig(production).featureFlags.registrationEnabled, false);
+    assert.equal(loadConfig({ ...production, REGISTRATION_ENABLED: 'true' }).featureFlags.registrationEnabled, true);
+    assert.equal(loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'postgresql:///config_test' }).featureFlags.registrationEnabled, true);
+    assert.throws(() => loadConfig({ ...production, REGISTRATION_ENABLED: 'yes' }), /must be true or false/);
+  });
+
   it('requires PostgreSQL certificate and hostname verification in production', () => {
     assert.throws(() => loadConfig({
       NODE_ENV: 'production',

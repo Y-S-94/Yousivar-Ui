@@ -7,6 +7,8 @@
 - Registration and login use asynchronous scrypt (`N=32768`, `r=8`, `p=3`) with a unique 16-byte salt. Password plaintext is never persisted.
 - Sessions use 32-byte cryptographically random bearer tokens. PostgreSQL stores only SHA-256 token digests, with 30-day expiry and revocation on logout. `npm run sessions:cleanup` removes expired and revoked rows; schedule it periodically (for example, daily) through the deployment scheduler.
 - Authenticated routes derive identity from the server-verified session. Profile lookup includes an owner check; chat requests require a valid session.
+- Production account registration is disabled by default. It is enabled only with the explicit `REGISTRATION_ENABLED=true` feature flag; development/test retain registration by default. This gate does not replace email verification or abuse controls.
+- Every HTTP response has a server-generated UUID `X-Request-Id`; caller-supplied correlation IDs are ignored.
 - Authorization and cookie headers are redacted. Security events record event type, request ID, and user ID on successful actions, without logging passwords, bearer tokens, or message bodies.
 - CORS allows only exact configured origins and does not enable credential cookies.
 - Production startup requires trusted proxy CIDRs and rejects requests that do not arrive as HTTPS through the configured TLS ingress. AI provider base URLs must use HTTPS in production.

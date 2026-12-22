@@ -11,7 +11,8 @@ info:
     streaming routes. Authentication, authorization, chat and selected health
     behavior are integration-tested; not every documented error branch has a
     dedicated test yet. In production every route requires HTTPS as observed
-    from a configured trusted ingress proxy.
+    from a configured trusted ingress proxy. Every response contains a
+    server-generated X-Request-Id UUID; caller-provided IDs are ignored.
 servers:
   - url: /
     description: Relative to the API origin. Local default listens on port 8080; production requires HTTPS at a trusted ingress.
@@ -95,6 +96,11 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '409':
           description: Email is already registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '403':
+          description: Production account registration is disabled by default and must be explicitly enabled.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
@@ -244,7 +250,7 @@ components:
       properties:
         error:
           type: string
-          enum: [invalid_request, request_too_large, unsupported_media_type, rate_limited, unauthorized, email_unavailable, provider_not_configured, provider_error, provider_unavailable, invalid_provider_response, https_required, service_unavailable, not_found, internal_error]
+          enum: [invalid_request, request_too_large, unsupported_media_type, rate_limited, unauthorized, registration_closed, email_unavailable, provider_not_configured, provider_error, provider_unavailable, invalid_provider_response, https_required, service_unavailable, not_found, internal_error]
     User:
       type: object
       additionalProperties: false

@@ -24,6 +24,7 @@ const baseConfig: AppConfig = {
   requestLimit: 30,
   authLimit: 5,
   authWindowMs: 15 * 60 * 1000,
+  featureFlags: { registrationEnabled: true },
 };
 let app: FastifyInstance;
 
@@ -56,6 +57,28 @@ async function register(email: string, password = 'correct horse battery staple!
 }
 
 describe('authentication and authorization', () => {
+  it('returns a server-generated request ID and ignores caller-provided trace IDs', async () => {
+    const response = await app.inject({ method: 'GET', url: '/health', headers: { 'x-request-id': 'client-controlled-id' } });
+    assert.equal(response.statusCode, 200);
+    const requestId = response.headers['x-request-id'];
+    assert.equal(typeof requestId, 'string');
+    assert.match(String(requestId), /^[0-9a-f-]{36}$/i);
+    assert.notEqual(requestId, 'client-controlled-id');
+  });
+
+  it('blocks account registration when the feature flag is disabled', async () => {
+    await app.close();
+    app = await createApi({ ...baseConfig, featureFlags: { registrationEnabled: false } }, { pool: testPool, logger: false });
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: { email: 'closed@example.test', password: 'a sufficiently long password' },
+    });
+    assert.equal(response.statusCode, 403);
+    assert.deepEqual(response.json(), { error: 'registration_closed' });
+    assert.equal((await testPool.query('SELECT id FROM app_users')).rowCount, 0);
+  });
+
   it('registers users with salted scrypt hashes and stores only a session token digest', async () => {
     const result = await register('Alice@example.test');
     assert.match(result.accessToken, /^[A-Za-z0-9_-]{43}$/);

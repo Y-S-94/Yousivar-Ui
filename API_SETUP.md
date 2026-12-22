@@ -8,10 +8,12 @@ The backend is a Fastify API gateway with PostgreSQL-backed accounts and session
 4. For AI chat, set `AI_BASE_URL` to an HTTP(S) provider API root and `AI_API_KEY` in the backend process environment. Production requires an HTTPS provider URL. Never put the key in Android resources or source control.
 5. Set `CORS_ORIGINS` to comma-separated exact origins when browser clients need access. Production origins must use HTTPS.
 6. In production, terminate TLS at the ingress and set `TRUST_PROXY_CIDRS` to exact ingress proxy IPs/CIDRs. The API rejects production traffic that does not appear as HTTPS from a trusted proxy.
-7. Optionally set `PORT` (default 8080), `HOST` (default 0.0.0.0), and rate limits.
+7. Optionally set `PORT` (default 8080), `HOST` (default 0.0.0.0), rate limits, and `REGISTRATION_ENABLED`. Registration defaults on in development/test and off in production; production requires an explicit `REGISTRATION_ENABLED=true` to open registration.
 8. Run `npm start`; `/health` is liveness, `/ready` checks PostgreSQL, and chat is `POST /api/v1/ai/chat` with a bearer session.
 
 Create an account with `POST /api/v1/auth/register`, sign in with `POST /api/v1/auth/login`, and pass the returned `accessToken` in the `Authorization: Bearer ...` header. `POST /api/v1/auth/logout` revokes the session. Keep the token in platform-protected client storage when a client is implemented.
+
+Every response includes a server-generated UUID `X-Request-Id` for support/log correlation. Client-provided IDs are ignored.
 
 Run backend integration tests only against a dedicated database whose name contains `test`, using `TEST_DATABASE_URL`; the suite refuses other database names. Run `npm test` after that variable points to the disposable test database.
 

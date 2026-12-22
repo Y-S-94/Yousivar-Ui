@@ -1,4 +1,9 @@
 import type { FastifyServerOptions } from 'fastify';
+import { randomUUID } from 'node:crypto';
+
+export interface FeatureFlags {
+  registrationEnabled: boolean;
+}
 
 export interface AppConfig {
   nodeEnv: 'development' | 'test' | 'production';
@@ -10,12 +15,21 @@ export interface AppConfig {
   requestLimit: number;
   authLimit: number;
   authWindowMs: number;
+  featureFlags: FeatureFlags;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value = env[key]?.trim();
   if (!value) throw new Error(`${key} is required`);
   return value;
+}
+
+function parseBooleanFlag(raw: string | undefined, fallback: boolean, key: string): boolean {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return fallback;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  throw new Error(`${key} must be true or false`);
 }
 
 function validateDatabaseUrl(value: string, production: boolean): string {
@@ -101,11 +115,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     requestLimit,
     authLimit,
     authWindowMs,
+    featureFlags: {
+      registrationEnabled: parseBooleanFlag(env.REGISTRATION_ENABLED, !production, 'REGISTRATION_ENABLED'),
+    },
   };
 }
 
 export function fastifyServerOptions(config: AppConfig): FastifyServerOptions {
   const options: FastifyServerOptions = {
+    requestIdHeader: false,
+    genReqId: () => randomUUID(),
     bodyLimit: 2_500_000,
     logger: {
       redact: ['req.headers.authorization', 'req.headers.cookie'],

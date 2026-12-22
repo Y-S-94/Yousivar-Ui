@@ -122,7 +122,7 @@ The long-term vision is modular and provider-agnostic:
 | Tools catalog | **Implemented** | Searchable catalog with writing, programming, documents, research, and productivity entries. |
 | Tool execution | **Not Implemented** | The Android catalog is static UI; Backend has no registry or execution adapter. |
 | Favorites and usage history | **Planned** | No persistence or history UI is implemented. |
-| Authentication | **Foundation** | Backend registration, login, logout, PostgreSQL sessions, and user-owned profile access are implemented; Android login UI and account recovery remain future work. |
+| Authentication | **Foundation** | Backend registration, login, logout, PostgreSQL sessions, and user-owned profile access are implemented; registration is off by default in production. Android login UI and account recovery remain future work. |
 | English and Arabic | **Foundation** | RTL/LTR direction switching and resource strings are present; translations remain incomplete. |
 | Dark and light themes | **Foundation** | The app currently renders a dark palette; the settings switch does not change the palette, and light/system themes are not implemented. |
 | Document intelligence | **Planned** | No PDF, extraction, summarization, or document Q&A implementation exists. |
