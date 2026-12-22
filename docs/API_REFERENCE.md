@@ -1,5 +1,7 @@
 # API reference
 
+**Status:** The endpoint reference and [`backend/openapi/openapi.yaml`](../backend/openapi/openapi.yaml) describe the current Fastify server only. Listed route behavior is **Implemented**; authentication, owner checks and chat/provider behavior have integration coverage. `/ready` and some middleware failure branches are documented but do not yet have a dedicated route test. Tools, Functions, Admin, integrations, RBAC, streaming and conversation APIs are **Planned/Not Implemented** and intentionally absent from the OpenAPI paths.
+
 ## `GET /health`
 
 Returns service status and product name. Use for process health only, not as a provider readiness check.

@@ -1,6 +1,15 @@
 # YOUSIVAR–Ω project status
 
-Updated: 2026-12-17
+Updated: 2026-12-22
+
+> The initial audit sections below are historical snapshots from 2026-12-17. The latest dated Stage 1, Stage 2, and architecture-contract entries later in this file are authoritative for current status.
+
+## Current status
+
+- Stage 1 Android/Termux build compatibility and Stage 2 Backend authentication/hardening are committed and synchronized with `origin/main` through `018ecff`.
+- Android is still a local Kotlin/Compose prototype with no Backend client, account UI, Room persistence, or real AI chat. Gradle builds the APK, but Android unit tests remain `NO-SOURCE`.
+- Backend authentication, sessions, owner checks and non-streaming chat gateway are implemented and PostgreSQL integration-tested. Real provider credentials, email verification/recovery, Redis-shared rate limits and public-production registration readiness are absent.
+- The current architecture/API contract phase is documentation-only; Tools, Functions, Admin, Terminal/Sandbox, external integrations, streaming, RAG and voice have no executable implementation.
 
 ## Environment and verification
 
@@ -65,3 +74,14 @@ Updated: 2026-12-17
 - Follow-up local verification: TypeScript build and all 18 PostgreSQL-backed tests passed, including the provider compatibility and session cleanup cases.
 - Documented that Redis support is available in the rate-limit plugin ecosystem but is not configured or tested in this project. No distributed-limit claim is made. Backend CI permissions are explicitly read-only; Android's release-producing job retains write permission for GitHub Releases.
 - Remaining operational/product gaps: rate limits are process-local and need an implemented, multi-instance-tested shared store before multi-replica deployment; public registration has no email verification or recovery flow; Android has no login/token-storage client yet; chat history remains unpersisted.
+
+## Architecture and API contract documentation phase — 2026-12-22
+
+- Re-inspected the live Fastify routes and Android `MainActivity` before editing contracts. Android remains a local Compose prototype: chat messages are in-memory UI state, the tool catalogue is static, and no API client, login, or Room database is wired.
+- Added `backend/openapi/openapi.yaml` for only the current `/health`, `/ready`, auth, own-profile, and non-streaming chat endpoints. The schema captures strict input/output shapes, bearer auth, process-local limits, conditional production HTTPS errors, and current provider error responses. It excludes all planned routes.
+- Reworked `docs/ARCHITECTURE.md` and added `PROJECT_ROADMAP.md`, `TOOLS_GUIDE.md`, `FUNCTIONS_GUIDE.md`, `ADMIN_GUIDE.md`, `INTEGRATIONS.md`, `TERMINAL_SECURITY.md`, `DEPLOYMENT_RAILWAY.md`, and `GITHUB_INTEGRATION.md`. Every future capability is labelled Planned or Not Implemented; the static Android tool list is not described as executable.
+- Updated `README.md` and `docs/API_REFERENCE.md` with links and an explicit implementation/test status distinction. Railway's official GraphQL/OAuth entry points are linked, without claiming a configured connector or deployment.
+- This phase changes documentation and the OpenAPI contract file only. No Android, Backend route, tool, Worker, dashboard, sandbox, or integration implementation was added.
+- OpenAPI validation: Redocly CLI lint passed on `backend/openapi/openapi.yaml` after correcting the public-operation security declarations and retaining the repository's explicitly unspecified license status.
+- Cross-document verification: exact Fastify route set equals the OpenAPI path set (8 routes); local Markdown link scan found no broken links; implementation/test labels were checked against source. `git diff --check` passed.
+- No runtime routes, Android behavior, tools, integrations, Worker, Admin or sandbox implementation changed. No commit or push was created for this documentation phase.

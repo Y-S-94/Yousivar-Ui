@@ -114,20 +114,23 @@ The long-term vision is modular and provider-agnostic:
 | Conversation interface | **Foundation** | Composer and disconnected-provider state are present; no AI client response is wired. |
 | Conversation history | **Planned** | No Room models or persistence are implemented. |
 | Streaming chat | **Planned** | Backend currently uses `stream: false` and Android has no streaming UI. |
+| Temporary chat | **Not Implemented** | No temporary mode or saved conversation system exists. |
+| Compare models | **Planned** | No model selector, side-by-side run, or provider routing exists. |
+| Prompt controls and Artifacts | **Planned** | No upload/knowledge/prompt/model command bar or isolated preview panel exists. |
 | Markdown and code rendering | **Planned** | No dedicated rich rendering implementation is present. |
 | AI agents | **Planned** | Agent architecture is documented but no orchestration or executor is shipped. |
 | Tools catalog | **Implemented** | Searchable catalog with writing, programming, documents, research, and productivity entries. |
-| Tool execution | **Foundation / Planned** | Catalog entries are discoverable; execution requires a connected provider and is not implemented. |
+| Tool execution | **Not Implemented** | The Android catalog is static UI; Backend has no registry or execution adapter. |
 | Favorites and usage history | **Planned** | No persistence or history UI is implemented. |
 | Authentication | **Foundation** | Backend registration, login, logout, PostgreSQL sessions, and user-owned profile access are implemented; Android login UI and account recovery remain future work. |
 | English and Arabic | **Foundation** | RTL/LTR direction switching and resource strings are present; translations remain incomplete. |
-| Dark and light themes | **Foundation** | Dark appearance is implemented; the theme preference is not persisted. |
+| Dark and light themes | **Foundation** | The app currently renders a dark palette; the settings switch does not change the palette, and light/system themes are not implemented. |
 | Document intelligence | **Planned** | No PDF, extraction, summarization, or document Q&A implementation exists. |
 
 ### AI chat
 
 - **Foundation:** a chat composer and disconnected-provider state.
-- **Foundation:** a basic provider gateway in `backend/`.
+- **Implemented, requires configuration:** a non-streaming OpenAI-compatible Backend gateway. Provider output validation is tested with an injected fetch response; no real provider account is configured or verified here.
 - **Planned:** multiple sessions and persistent history.
 - **Planned:** streaming responses and cancellation.
 - **Planned:** Markdown, rich code blocks, message editing, retry, and deletion.
@@ -324,15 +327,24 @@ Yousivar-Ui/
 │           ├── values/
 │           └── values-ar/
 ├── backend/
+│   ├── openapi/openapi.yaml
+│   ├── migrations/
 │   ├── package.json
-│   ├── tsconfig.json
-│   └── src/server.ts
+│   └── src/
 ├── docs/
 │   ├── AGENT_SYSTEM.md
 │   ├── AI_ENGINE.md
 │   ├── API_REFERENCE.md
 │   ├── ARCHITECTURE.md
-│   └── SECURITY.md
+│   ├── ADMIN_GUIDE.md
+│   ├── DEPLOYMENT_RAILWAY.md
+│   ├── FUNCTIONS_GUIDE.md
+│   ├── GITHUB_INTEGRATION.md
+│   ├── INTEGRATIONS.md
+│   ├── PROJECT_ROADMAP.md
+│   ├── SECURITY.md
+│   ├── TERMINAL_SECURITY.md
+│   └── TOOLS_GUIDE.md
 ├── .github/workflows/android-build.yml
 ├── brand-reference.png
 ├── build.gradle.kts
@@ -664,6 +676,18 @@ See [SECURITY.md](docs/SECURITY.md) for the repository threat model and known ga
 | [ ] Production release | Verified APK, signing, deployment, and monitoring |
 
 Detailed remaining work is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+### Architecture, API, and planned platform guides
+
+- [Architecture and implementation status](docs/ARCHITECTURE.md)
+- [OpenAPI contract for implemented routes only](backend/openapi/openapi.yaml) and [API reference](docs/API_REFERENCE.md)
+- [Project roadmap](docs/PROJECT_ROADMAP.md)
+- [Tools](docs/TOOLS_GUIDE.md) and [Functions](docs/FUNCTIONS_GUIDE.md)
+- [Admin](docs/ADMIN_GUIDE.md), [integrations](docs/INTEGRATIONS.md), and [GitHub integration](docs/GITHUB_INTEGRATION.md)
+- [Terminal security](docs/TERMINAL_SECURITY.md) and [Railway deployment/integration](docs/DEPLOYMENT_RAILWAY.md)
+- [Security notes](docs/SECURITY.md)
+
+These guides distinguish implemented and tested behavior from planned work. In particular, the OpenAPI file contains only live Backend endpoints; it does not advertise planned tools, Admin, streaming, or external connector routes.
 
 ## Developer Profile
 

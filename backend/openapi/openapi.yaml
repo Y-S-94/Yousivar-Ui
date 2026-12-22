@@ -1,0 +1,377 @@
+openapi: 3.1.0
+info:
+  title: YOUSIVAR–Ω Backend API
+  version: 1.0.0
+  license:
+    name: Unspecified (repository does not declare a license)
+    identifier: NOASSERTION
+  description: >-
+    Contract for routes currently implemented by backend/src/server.ts. This
+    document intentionally excludes planned admin, tool, integration, and
+    streaming routes. Authentication, authorization, chat and selected health
+    behavior are integration-tested; not every documented error branch has a
+    dedicated test yet. In production every route requires HTTPS as observed
+    from a configured trusted ingress proxy.
+servers:
+  - url: /
+    description: Relative to the API origin. Local default listens on port 8080; production requires HTTPS at a trusted ingress.
+tags:
+  - name: Health
+    description: Liveness and PostgreSQL readiness checks.
+  - name: Authentication
+    description: Registration, session issuance, revocation and current identity.
+  - name: Users
+    description: Authenticated owner-only profile access.
+  - name: AI
+    description: Authenticated non-streaming chat completion proxy.
+paths:
+  /health:
+    get:
+      tags: [Health]
+      security: []
+      summary: Liveness check
+      operationId: getHealth
+      responses:
+        '200':
+          description: Process is serving requests. This does not check PostgreSQL.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, service]
+                properties:
+                  status: { const: ok }
+                  service: { const: YOUSIVAR–Ω API }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /ready:
+    get:
+      tags: [Health]
+      security: []
+      summary: PostgreSQL readiness check
+      operationId: getReadiness
+      responses:
+        '200':
+          description: PostgreSQL accepted a query.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { const: ready }
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/register:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Register an account and issue a bearer session
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 12, maxLength: 128, description: UTF-8 representation is also limited to 1024 bytes. }
+      responses:
+        '201':
+          description: Account created and session issued.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '409':
+          description: Email is already registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      security: []
+      summary: Verify credentials and issue a bearer session
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128, description: UTF-8 representation is also limited to 1024 bytes. }
+      responses:
+        '200':
+          description: Session issued.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '401':
+          description: Credentials are invalid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current bearer session
+      operationId: logout
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Session revoked. No response body. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/auth/me:
+    get:
+      tags: [Authentication]
+      summary: Return the authenticated user's profile
+      operationId: getCurrentUser
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/users/{userId}:
+    get:
+      tags: [Users]
+      summary: Read the authenticated user's own profile
+      operationId: getUser
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The authenticated user's profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Profile does not exist or belongs to another user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '426': { $ref: '#/components/responses/HttpsRequired' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /api/v1/ai/chat:
+    post:
+      tags: [AI]
+      summary: Send a non-streaming chat-completion request through the configured provider
+      operationId: createChatCompletion
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: Validated OpenAI-compatible non-streaming completion.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatCompletion' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/RequestTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '426':
+          description: Production request did not arrive as HTTPS through a trusted proxy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502':
+          description: Provider request failed or returned an invalid/unsupported response.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '503':
+          description: Provider is not configured or session/database service is unavailable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Opaque 32-byte random token
+  schemas:
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request, request_too_large, unsupported_media_type, rate_limited, unauthorized, email_unavailable, provider_not_configured, provider_error, provider_unavailable, invalid_provider_response, https_required, service_unavailable, not_found, internal_error]
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email, maxLength: 254 }
+    AuthResponse:
+      type: object
+      additionalProperties: false
+      required: [tokenType, accessToken, expiresAt, user]
+      properties:
+        tokenType: { const: Bearer }
+        accessToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+        expiresAt: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/User' }
+    ChatRequest:
+      type: object
+      additionalProperties: false
+      required: [model, messages]
+      properties:
+        model: { type: string, minLength: 1, maxLength: 120 }
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 80
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, content]
+            properties:
+              role: { type: string, enum: [system, user, assistant] }
+              content: { type: string, minLength: 1, maxLength: 30000 }
+    ChatCompletion:
+      type: object
+      additionalProperties: false
+      required: [id, object, created, model, choices]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 200 }
+        object: { const: chat.completion }
+        created: { type: integer, minimum: 0 }
+        model: { type: string, minLength: 1, maxLength: 120 }
+        system_fingerprint: { type: [string, 'null'], maxLength: 200 }
+        service_tier: { type: [string, 'null'], maxLength: 100 }
+        choices:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            required: [index, message, finish_reason]
+            properties:
+              index: { type: integer, minimum: 0 }
+              finish_reason: { type: [string, 'null'], maxLength: 100 }
+              message:
+                type: object
+                additionalProperties: false
+                required: [role, content]
+                properties:
+                  role: { const: assistant }
+                  content: { type: [string, 'null'], maxLength: 1000000 }
+                  refusal: { type: [string, 'null'], maxLength: 100000 }
+        usage:
+          type: object
+          additionalProperties: false
+          required: [prompt_tokens, completion_tokens, total_tokens]
+          properties:
+            prompt_tokens: { type: integer, minimum: 0 }
+            completion_tokens: { type: integer, minimum: 0 }
+            total_tokens: { type: integer, minimum: 0 }
+            prompt_tokens_details:
+              $ref: '#/components/schemas/PromptTokenDetails'
+            completion_tokens_details:
+              $ref: '#/components/schemas/CompletionTokenDetails'
+    PromptTokenDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        cached_tokens: { type: integer, minimum: 0 }
+        audio_tokens: { type: integer, minimum: 0 }
+    CompletionTokenDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        reasoning_tokens: { type: integer, minimum: 0 }
+        audio_tokens: { type: integer, minimum: 0 }
+        accepted_prediction_tokens: { type: integer, minimum: 0 }
+        rejected_prediction_tokens: { type: integer, minimum: 0 }
+  responses:
+    HttpsRequired:
+      description: Production request did not arrive as HTTPS through a trusted proxy.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    InvalidRequest:
+      description: Request body or parameter is invalid.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: Bearer token is missing, invalid, expired, or revoked.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    RateLimited:
+      description: Process-local request limit exceeded.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    RequestTooLarge:
+      description: Request body exceeds the 2.5 MB limit.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UnsupportedMediaType:
+      description: Request content type is unsupported.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ServiceUnavailable:
+      description: Database or provider dependency is unavailable.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    InternalError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
